@@ -151,6 +151,15 @@ local Config = {
     KEY_Panic   = Enum.KeyCode.Home,
     KEY_TP_Gen  = Enum.KeyCode.G, KEY_TP_Gate = Enum.KeyCode.T,
     KEY_TP_Hook = Enum.KeyCode.H,
+    KEY_Aimlock = Enum.KeyCode.Z,
+
+    -- Aimlock
+    AIMLOCK_Enabled    = false,
+    AIMLOCK_TargetMode = "Killer",   -- "Killer" | "Survivor"
+    AIMLOCK_FOV        = 120,
+    AIMLOCK_Smooth     = 0.15,
+    AIMLOCK_ShowFOV    = true,
+    AIMLOCK_LockPart   = "HumanoidRootPart",  -- "Head" | "HumanoidRootPart"
 }
 
 local Tuning = {
@@ -235,6 +244,83 @@ local State = {
     KillerTarget=nil, LastBeatTP=0,
     LastFinishPos=nil, BeatSurvivorDone=false
 }
+
+-- ══════════════════════════════════════════
+--   AIMLOCK
+-- ══════════════════════════════════════════
+local AimlockFOVCircle = Drawing.new("Circle")
+AimlockFOVCircle.Thickness  = 1.5
+AimlockFOVCircle.Color      = Color3.fromRGB(255, 255, 255)
+AimlockFOVCircle.Filled     = false
+AimlockFOVCircle.NumSides   = 64
+AimlockFOVCircle.Transparency = 0.6
+AimlockFOVCircle.Visible    = false
+
+local AimlockTarget = nil
+
+local function GetAimlockTarget()
+    local cam = workspace.CurrentCamera
+    if not cam then return nil end
+    local myRoot = GetCharacterRoot()
+    if not myRoot then return nil end
+    local vpSize   = cam.ViewportSize
+    local center   = Vector2.new(vpSize.X / 2, vpSize.Y / 2)
+    local fovR     = Config.AIMLOCK_FOV
+    local best, bestDist = nil, math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer then continue end
+        local isValid = false
+        if Config.AIMLOCK_TargetMode == "Killer"   then isValid = IsKiller(p)   end
+        if Config.AIMLOCK_TargetMode == "Survivor" then isValid = IsSurvivor(p) end
+        if not isValid then continue end
+        local char = p.Character
+        if not char then continue end
+        local part = char:FindFirstChild(Config.AIMLOCK_LockPart)
+            or char:FindFirstChild("HumanoidRootPart")
+        local hum  = char:FindFirstChildOfClass("Humanoid")
+        if not part or not hum or hum.Health <= 0 then continue end
+        local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
+        if not onScreen or screenPos.Z <= 0 then continue end
+        local sp2 = Vector2.new(screenPos.X, screenPos.Y)
+        local dist = (sp2 - center).Magnitude
+        if dist <= fovR and dist < bestDist then
+            bestDist = dist
+            best     = p
+        end
+    end
+    return best
+end
+
+local function UpdateAimlockFOV()
+    if not Config.AIMLOCK_ShowFOV or not Config.AIMLOCK_Enabled then
+        AimlockFOVCircle.Visible = false
+        return
+    end
+    local cam = workspace.CurrentCamera
+    if not cam then AimlockFOVCircle.Visible = false; return end
+    local vp = cam.ViewportSize
+    AimlockFOVCircle.Position = Vector2.new(vp.X / 2, vp.Y / 2)
+    AimlockFOVCircle.Radius   = Config.AIMLOCK_FOV
+    AimlockFOVCircle.Visible  = true
+end
+
+local function ApplyAimlock()
+    if not Config.AIMLOCK_Enabled then
+        AimlockFOVCircle.Visible = false
+        AimlockTarget = nil
+        return
+    end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    UpdateAimlockFOV()
+    AimlockTarget = GetAimlockTarget()
+    if not AimlockTarget or not AimlockTarget.Character then return end
+    local part = AimlockTarget.Character:FindFirstChild(Config.AIMLOCK_LockPart)
+        or AimlockTarget.Character:FindFirstChild("HumanoidRootPart")
+    if not part then return end
+    local targetCF = CFrame.new(cam.CFrame.Position, part.Position)
+    cam.CFrame = cam.CFrame:Lerp(targetCF, Config.AIMLOCK_Smooth)
+end
 
 local Cache = {
     Players={}, Generators={}, Gates={}, Hooks={},
@@ -2371,6 +2457,7 @@ local function MainLoop()
     updateParryCircle()
     UpdateKillerStudsHUD()
     UpdateSkillBillboards()
+    ApplyAimlock()
 
     if FOVCircle then FOVCircle.Visible=false end
 end
@@ -2437,6 +2524,9 @@ Unload = function()
     if Config.FULL_Bright then SetFullBright(false) end
     if Config.PRIVACY_Enabled then RestoreSurvivors() end
     if PrivacyLoopConn then PrivacyLoopConn:Disconnect(); PrivacyLoopConn = nil end
+    Config.AIMLOCK_Enabled=false
+    AimlockFOVCircle.Visible=false
+    AimlockTarget=nil
     CrosshairDot.Visible=false; CrosshairOutline.Visible=false
     HideKillerStudsHUD()
     if InfJumpConn then InfJumpConn:Disconnect() end
@@ -2460,8 +2550,9 @@ local function HandleInput(input, gameProcessed)
             if input.KeyCode==Config.KEY_TP_Gen  then TeleportToGenerator(); return end
             if input.KeyCode==Config.KEY_TP_Gate then TeleportToGate(); return end
             if input.KeyCode==Config.KEY_TP_Hook then TeleportToHook(); return end
-            if input.KeyCode==Config.KEY_Speed   then Config.SPEED_Enabled=not Config.SPEED_Enabled; return end
-            if input.KeyCode==Config.KEY_Noclip  then Config.NOCLIP_Enabled=not Config.NOCLIP_Enabled; return end
+            if input.KeyCode==Config.KEY_Speed    then Config.SPEED_Enabled=not Config.SPEED_Enabled; return end
+            if input.KeyCode==Config.KEY_Noclip   then Config.NOCLIP_Enabled=not Config.NOCLIP_Enabled; return end
+            if input.KeyCode==Config.KEY_Aimlock  then Config.AIMLOCK_Enabled=not Config.AIMLOCK_Enabled; return end
         end
     end
 end
@@ -2744,6 +2835,50 @@ SecPlayerMod:Toggle({Name="Speed Safe",     Flag="SPEED_Safe",     Default=false
 SecPlayerMod:Toggle({Name="Noclip [V]",     Flag="NOCLIP_Enabled", Default=false, Callback=function(v) Config.NOCLIP_Enabled=v end})
 SecPlayerMod:Toggle({Name="God Mode",       Flag="GOD_Enabled",    Default=false, Callback=function(v) Config.GOD_Enabled=v; SetGodMode(v) end})
 SecPlayerMod:Toggle({Name="Anti AFK",       Flag="ANTI_AFK",       Default=true,  Callback=function(v) Config.ANTI_AFK=v; if v then StartAntiAFK() end end})
+
+local SecAimlock = PlayersPage:Section({Name="Aimlock", Side=2, EnableToggle = true})
+SecAimlock:Toggle({
+    Name="Enable Aimlock [Z]", Flag="AIMLOCK_Enabled", Default=false,
+    Callback=function(v)
+        Config.AIMLOCK_Enabled = v
+        if not v then
+            AimlockFOVCircle.Visible = false
+            AimlockTarget = nil
+        end
+    end
+})
+SecAimlock:Dropdown({
+    Name="Target Mode", Flag="AIMLOCK_TargetMode",
+    Default={"Killer"}, Items={"Killer","Survivor"}, Multi=false,
+    Callback=function(v)
+        Config.AIMLOCK_TargetMode = type(v)=="table" and v[1] or v
+        AimlockTarget = nil
+    end
+})
+SecAimlock:Dropdown({
+    Name="Lock Part", Flag="AIMLOCK_LockPart",
+    Default={"HumanoidRootPart"}, Items={"HumanoidRootPart","Head"}, Multi=false,
+    Callback=function(v)
+        Config.AIMLOCK_LockPart = type(v)=="table" and v[1] or v
+    end
+})
+SecAimlock:Slider({
+    Name="FOV Radius", Flag="AIMLOCK_FOV",
+    Min=30, Max=500, Default=120, Suffix=" px",
+    Callback=function(v) Config.AIMLOCK_FOV = v end
+})
+SecAimlock:Slider({
+    Name="Smooth Speed", Flag="AIMLOCK_Smooth",
+    Min=1, Max=100, Default=15, Suffix="%",
+    Callback=function(v) Config.AIMLOCK_Smooth = v / 100 end
+})
+SecAimlock:Toggle({
+    Name="Show FOV Circle", Flag="AIMLOCK_ShowFOV", Default=true,
+    Callback=function(v)
+        Config.AIMLOCK_ShowFOV = v
+        if not v then AimlockFOVCircle.Visible = false end
+    end
+})
 
 local SecTPPlayer = PlayersPage:Section({Name="Teleport Player", Side=2, EnableToggle = true})
 local function getCurrentPlayerItems()
