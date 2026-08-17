@@ -1,0 +1,2873 @@
+--[[
+    ╔══════════════════════════════════════════════╗
+    ║   XraxorHub  •  OP Edition                  ║
+    ║   All logic from OP_Source → XraxorUI       ║
+    ║   + Fallens Features (Skill Check, Parry)   ║
+    ║   + ESP Skill Fix (BillboardGui + Image)     ║
+    ║   + ESP Skill Max Dist: 30 studs (hardcoded) ║
+    ╚══════════════════════════════════════════════╝
+]]
+
+local function SafeDrawing(type)
+    local ok, result = pcall(function() return Drawing.new(type) end)
+    if ok then return result end
+    return nil
+end
+local function SafeRemove(obj)
+    if obj and obj.Remove then pcall(function() obj:Remove() end) end
+end
+
+if not Drawing or not Drawing.new then
+    local waited = 0
+    while not Drawing and waited < 5 do task.wait(0.1); waited = waited + 0.1 end
+    if not Drawing then warn("[XraxorHub] Drawing not available."); return end
+end
+
+local Players           = game:GetService("Players")
+local RunService        = game:GetService("RunService")
+local UserInputService  = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace         = game:GetService("Workspace")
+local GuiService        = game:GetService("GuiService")
+local LocalPlayer       = Players.LocalPlayer
+
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/RaxorHub/UI-library-raxor/refs/heads/main/XraxorCmny.lua"))()
+local CheatName = "XraxorHub-OP"
+
+Library.Folders = {
+    Directory = CheatName,
+    Configs   = CheatName .. "/Configs",
+    Assets    = CheatName .. "/Assets",
+}
+
+local Accent   = Color3.fromRGB(255, 255, 255)
+local Gradient = Color3.fromRGB(255, 255, 255)
+Library.Theme.Accent         = Accent
+Library.Theme.AccentGradient = Gradient
+Library:ChangeTheme("Accent",         Accent)
+Library:ChangeTheme("AccentGradient", Gradient)
+
+local Window = Library:Window({
+    Name    = "XraxorHub V1.0.0",
+    SubName = "[ Cure ] Violence Districts",
+    Logo    = "104472438585347"
+})
+
+local KeybindList = Library:KeybindList("Keybinds")
+Library:Watermark({ "XraxorHub", "OP Edition", 85279746515974 })
+Library:Notification({
+    Title       = "XraxorHub",
+    Description = "Loading OP features...",
+    Duration    = 3,
+    Icon        = "104472438585347"
+})
+
+task.spawn(function()
+    while true do
+        local FPS = math.floor(1 / RunService.RenderStepped:Wait())
+        local ping = 0
+        pcall(function()
+            ping = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
+        end)
+        Library:Watermark({
+            104472438585347, "XraxorHub",
+            "FPS: " .. FPS, "Ping: " .. ping .. "ms"
+        })
+        task.wait(1)
+    end
+end)
+
+local Config = {
+    ESP_Enabled = true, ESP_Killer = true, ESP_Survivor = true,
+    ESP_Generator = true, ESP_Gate = true, ESP_Hook = true,
+    ESP_Pallet = true,
+    ESP_Line = false,
+    ESP_Offscreen = true,
+    ESP_ClosestHook = true, ESP_MaxDist = 500,
+    SURV_ESP_Line      = true,
+    SURV_ESP_Box       = true,
+    SURV_ESP_Name      = false,
+    SURV_ESP_Health    = false,
+    SURV_ESP_Role      = true,
+    SURV_ESP_Distance  = false,
+    SURV_ESP_Offscreen = true,
+    SURV_ESP_Skill     = false,
+    KILL_ESP_Line      = true,
+    KILL_ESP_Box       = true,
+    KILL_ESP_Name      = false,
+    KILL_ESP_Role      = true,
+    KILL_ESP_Distance  = false,
+    KILL_ESP_Offscreen = true,
+    KILL_ESP_Skill     = false,
+    AUTO_Attack = false, AUTO_AttackRange = 12,
+    AUTO_TeleAway = false, AUTO_TeleAwayDist = 40,
+    AUTO_Parry = false,
+    PARRY_Distance = 15,
+    PARRY_FaceSensitivity = 0.7,
+    PARRY_RequireFacing = true,
+    PARRY_ShowRange = false,
+    PARRY_RangeColor = Color3.fromRGB(255, 255, 255),
+    PARRY_DirectCall = true,
+    PARRY_EarlyTrigger = false,
+    PARRY_EarlyOffset = 50,
+    PARRY_Predictive = false,
+    PARRY_PredictThreshold = 12,
+
+    AUTO_AntiFail = false,
+    AUTO_SkillCheck = false,
+    AUTO_SaveTeam = false,
+    SAVE_TimeToTeam = 0,
+    SAVE_TimeReturn = 5,
+    KILLER_NoPalletStun = false, KILLER_AutoHook = false,
+    KILLER_DoubleTap = false,
+    SpearEnabled = false, GunEnabled = false,
+    SpearDamage = 165, AutoFire = false,
+    TargetMode = "Survivor",
+    JUMP_Infinite = false, JUMP_Power = 50,
+    SPEED_Enabled = false, SPEED_Value = 25, SPEED_Safe = false,
+    ANTI_AFK = true,
+    NOCLIP_Enabled = false,
+    PRIVACY_Enabled = false,
+    NO_Fog = false, ANTI_Lag = false, FULL_Bright = false,
+    CAM_FOVEnabled = false, CAM_FOV = 90,
+    CAM_ShiftLock = false,
+    CAM_UnlimitedZoom = false,
+    CROSS_Enabled = false, CROSS_Color = Color3.fromRGB(255,255,255),
+    CROSS_Size = 6, CROSS_OffX = 0, CROSS_OffY = 0,
+    BEAT_Survivor = false, BEAT_Killer = false,
+    CHAMS_Survivor = false,
+    CHAMS_Killer   = false,
+    CHAMS_SurvivorColor = {fill=Color3.fromRGB(40,200,80),  outline=Color3.fromRGB(0,0,0), fillTrans=0.5},
+    CHAMS_KillerColor   = {fill=Color3.fromRGB(220,50,50),  outline=Color3.fromRGB(0,0,0), fillTrans=0.5},
+    BEHIND_Killer = false,
+    BEHIND_Offset = 2.5,
+    GOD_Enabled = false,
+    GOD_Threshold = 60,
+    TP_Offset = 2,
+    TP_GenIndex = 1,
+    TP_HookIndex = 1,
+    TP_TargetPlayer = nil,
+    KEY_Speed   = Enum.KeyCode.C, KEY_Noclip = Enum.KeyCode.V,
+    KEY_Panic   = Enum.KeyCode.Home,
+    KEY_TP_Gen  = Enum.KeyCode.G, KEY_TP_Gate = Enum.KeyCode.T,
+    KEY_TP_Hook = Enum.KeyCode.H,
+}
+
+local Tuning = {
+    ESP_RefreshRate = 0.08, ESP_VisCheckRate = 0.15,
+    CacheRefreshRate = 5.0,
+    Box_WidthRatio = 0.6, Name_Offset = 18,
+    Box_Thickness = 1,
+    RadarRange = 150, RadarDotSize = 5, RadarArrowSize = 8
+}
+
+local Colors = {
+    Killer      = Color3.fromRGB(255, 0, 0),
+    KillerVis   = Color3.fromRGB(255, 120, 120),
+    Survivor    = Color3.fromRGB(255, 255, 255),
+    SurvivorVis = Color3.fromRGB(80, 255, 120),
+    Generator   = Color3.fromRGB(100, 180, 255),
+    Gate        = Color3.fromRGB(200, 200, 220),
+    Hook        = Color3.fromRGB(255, 0, 0),
+    HookClose   = Color3.fromRGB(255, 0, 0),
+    Pallet      = Color3.fromRGB(0, 220, 220),
+    Window      = Color3.fromRGB(100, 180, 255),
+    HealthHigh  = Color3.fromRGB(100, 255, 100),
+    HealthMid   = Color3.fromRGB(255, 220, 60),
+    HealthLow   = Color3.fromRGB(255, 70, 70),
+    HealthBg    = Color3.fromRGB(25, 25, 25),
+    RadarBg     = Color3.fromRGB(20, 20, 20),
+    RadarBorder = Color3.fromRGB(255, 65, 65),
+    RadarYou    = Color3.fromRGB(0, 255, 0),
+    Accent      = Color3.fromRGB(220, 70, 70),
+}
+
+local ChamsColors = {
+    Killer    = {fill=Color3.fromRGB(180,40,40),   outline=Color3.fromRGB(255,80,80),   fillTrans=0.6},
+    Survivor  = {fill=Color3.fromRGB(40,160,80),   outline=Color3.fromRGB(80,255,130),  fillTrans=0.6},
+    Generator = {fill=Color3.fromRGB(230,230,235), outline=Color3.fromRGB(180,180,185), fillTrans=0.3},
+    Gate      = {fill=Color3.fromRGB(255,255,255), outline=Color3.fromRGB(255,255,255), fillTrans=0.4},
+    Hook      = {fill=Color3.fromRGB(255,50,50),   outline=Color3.fromRGB(200,30,30),   fillTrans=0.3},
+    HookClose = {fill=Color3.fromRGB(255,50,50),   outline=Color3.fromRGB(200,30,30),   fillTrans=0.3},
+    Pallet    = {fill=Color3.fromRGB(210,210,215), outline=Color3.fromRGB(160,160,165), fillTrans=0.4},
+    Window    = {fill=Color3.fromRGB(60,140,200),  outline=Color3.fromRGB(120,200,255), fillTrans=0.5},
+}
+
+local ParryCircle = nil
+local LastParryTime = 0
+local PARRY_DEBOUNCE = 0.1
+local SkillHeartbeat = nil
+local TouchID = 8822
+local ActionPath = "Survivor-mob.Controls.action.check"
+local busy = false
+local ParryActive = false
+local KillerAnims = {
+    ["rbxassetid://105374834496520"] = true,
+    ["rbxassetid://113255068724446"] = true,
+    ["rbxassetid://118907603246885"] = true,
+    ["rbxassetid://129784271201071"] = true,
+    ["rbxassetid://117042998468241"] = true,
+    ["rbxassetid://122812055447896"] = true,
+    ["rbxassetid://78935059863801"] = true,
+    ["rbxassetid://74968262036854"] = true,
+    ["rbxassetid://78432063483146"] = true,
+    ["rbxassetid://132817836308238"] = true,
+    ["rbxassetid://133963973694098"] = true,
+    ["rbxassetid://111920872708571"] = true,
+    ["rbxassetid://80411309607666"] = true,
+    ["rbxassetid://98163597193511"] = true,
+    ["rbxassetid://82666958311998"] = true,
+    ["rbxassetid://110355011987939"] = true,
+    ["rbxassetid://139369275981139"] = true,
+    ["rbxassetid://135002183282873"] = true,
+    ["rbxassetid://121216847022485"] = true,
+    ["rbxassetid://130593238885843"] = true,
+    ["rbxassetid://117070354890871"] = true,
+    ["rbxassetid://106871536134254"] = true,
+    ["rbxassetid://138720291317243"] = true
+}
+
+local State = {
+    Unloaded=false, LastESPUpdate=0, LastVisCheck=0,
+    LastCacheUpdate=0, LastTeleAway=0,
+    AimTarget=nil, AimHolding=false,
+    OriginalSpeed=16, LastFogState=false,
+    KillerTarget=nil, LastBeatTP=0,
+    LastFinishPos=nil, BeatSurvivorDone=false
+}
+
+local Cache = {
+    Players={}, Generators={}, Gates={}, Hooks={},
+    Pallets={}, Windows={}, Visibility={}, ClosestHook=nil
+}
+
+local Connections = {}
+local Unload
+
+local function GetRole()
+    if not LocalPlayer.Team then return "Unknown" end
+    local n = LocalPlayer.Team.Name
+    if n == "Killer" then return "Killer" end
+    if n == "Survivors" then return "Survivor" end
+    return "Lobby"
+end
+local function IsKiller(p)   return p and p.Team and p.Team.Name == "Killer" end
+local function IsSurvivor(p) return p and p.Team and p.Team.Name == "Survivors" end
+local function GetCharacterRoot()
+    local c = LocalPlayer.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+local function IsR6(char) return char:FindFirstChild("Torso") ~= nil end
+local function GetDistance(pos)
+    local r = GetCharacterRoot()
+    if not r then return math.huge end
+    return (pos - r.Position).Magnitude
+end
+local function IsVisible(char)
+    if not char then return false end
+    local cam = workspace.CurrentCamera
+    if not cam then return false end
+    local origin = cam.CFrame.Position
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Blacklist
+    params.FilterDescendantsInstances = {cam, LocalPlayer.Character, char}
+    for _, pn in ipairs({"Head","UpperTorso","Torso","HumanoidRootPart"}) do
+        local part = char:FindFirstChild(pn)
+        if part then
+            local dir = part.Position - origin
+            local ray = workspace:Raycast(origin, dir, params)
+            if not ray then return true end
+        end
+    end
+    return false
+end
+local function WorldToScreen(pos)
+    local cam = workspace.CurrentCamera
+    if not cam then return Vector2.new(), false, 0 end
+    local s, on = cam:WorldToViewportPoint(pos)
+    return Vector2.new(s.X, s.Y), on, s.Z
+end
+local function Lerp(a,b,t) return a+(b-a)*t end
+local function LerpC(c1,c2,t) return Color3.new(c1.R+(c2.R-c1.R)*t, c1.G+(c2.G-c1.G)*t, c1.B+(c2.B-c1.B)*t) end
+
+-- ══════════════════════════════════════════
+--   PRIVACY
+-- ══════════════════════════════════════════
+local OriginalSurvivorData = {}
+local TARGET_PRIVACY_IMAGE = "rbxassetid://109924501284572"
+local TARGET_PRIVACY_NAME  = "XraxorHub"
+
+local function PatchSurvivors()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if not pg then return end
+    local survMob = pg:FindFirstChild("Survivor-mob")
+    if not survMob then return end
+    local frame = survMob:FindFirstChild("Frame")
+    if not frame then return end
+    for i = 1, 5 do
+        local slot = frame:FindFirstChild("Survivor" .. i)
+        if slot then
+            local img = slot:FindFirstChild("ImageLabel")
+            local txt = slot:FindFirstChild("TextLabel")
+            if not OriginalSurvivorData[i] then
+                OriginalSurvivorData[i] = {
+                    image = img and img.Image or nil,
+                    text  = txt and txt.Text  or nil,
+                }
+            end
+            if img then pcall(function() img.Image = TARGET_PRIVACY_IMAGE end) end
+            if txt then pcall(function() txt.Text  = TARGET_PRIVACY_NAME  end) end
+        end
+    end
+end
+
+local function RestoreSurvivors()
+    local pg = LocalPlayer:FindFirstChild("PlayerGui")
+    if not pg then return end
+    local survMob = pg:FindFirstChild("Survivor-mob")
+    if not survMob then return end
+    local frame = survMob:FindFirstChild("Frame")
+    if not frame then return end
+    for i = 1, 5 do
+        local slot = frame:FindFirstChild("Survivor" .. i)
+        local data = OriginalSurvivorData[i]
+        if slot and data then
+            local img = slot:FindFirstChild("ImageLabel")
+            local txt = slot:FindFirstChild("TextLabel")
+            if img and data.image then pcall(function() img.Image = data.image end) end
+            if txt and data.text  then pcall(function() txt.Text  = data.text  end) end
+        end
+    end
+    OriginalSurvivorData = {}
+end
+
+local PrivacyLoopConn = nil
+local function SetPrivacy(enabled)
+    if enabled then
+        if not PrivacyLoopConn then
+            PrivacyLoopConn = RunService.Heartbeat:Connect(function()
+                if not Config.PRIVACY_Enabled then return end
+                PatchSurvivors()
+                task.wait(0.5)
+            end)
+        end
+    else
+        RestoreSurvivors()
+        if PrivacyLoopConn then
+            PrivacyLoopConn:Disconnect()
+            PrivacyLoopConn = nil
+        end
+    end
+end
+
+-- ══════════════════════════════════════════
+--   AUTO SKILL CHECK
+-- ══════════════════════════════════════════
+local function pressSpace()
+    local vim = game:GetService("VirtualInputManager")
+    vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+    task.wait()
+    vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+end
+
+local function GetActionTarget()
+    local current = LocalPlayer:FindFirstChild("PlayerGui")
+    for segment in string.gmatch(ActionPath, "[^%.]+") do
+        current = current and current:FindFirstChild(segment)
+    end
+    return current
+end
+
+local function TriggerMobileButton()
+    local b = GetActionTarget()
+    if b and b:IsA("GuiObject") then
+        local p, s, i = b.AbsolutePosition, b.AbsoluteSize, GuiService:GetGuiInset()
+        local cx, cy = p.X + (s.X/2) + i.X, p.Y + (s.Y/2) + i.Y
+        pcall(function()
+            local vim = game:GetService("VirtualInputManager")
+            vim:SendTouchEvent(TouchID, 0, cx, cy)
+            task.wait(0.01)
+            vim:SendTouchEvent(TouchID, 2, cx, cy)
+        end)
+    end
+end
+
+local function startSkillCheck()
+    if SkillHeartbeat then SkillHeartbeat:Disconnect() end
+    SkillHeartbeat = RunService.RenderStepped:Connect(function()
+        if not Config.AUTO_SkillCheck or busy then return end
+        local prompt = LocalPlayer:FindFirstChild("PlayerGui"):FindFirstChild("SkillCheckPromptGui")
+        if not prompt then return end
+        local check = prompt:FindFirstChild("Check")
+        if not check or not check.Visible then return end
+        local line = check:FindFirstChild("Line")
+        local goal = check:FindFirstChild("Goal")
+        if not line or not goal then return end
+        local lr = line.Rotation % 360
+        local gr = goal.Rotation % 360
+        local startRange = (gr + 102) % 360
+        local endRange   = (gr + 116) % 360
+        local success =
+            (startRange > endRange and (lr >= startRange or lr <= endRange))
+            or (lr >= startRange and lr <= endRange)
+        if success then
+            busy = true
+            task.spawn(function()
+                if UserInputService.TouchEnabled then
+                    TriggerMobileButton()
+                else
+                    pressSpace()
+                end
+                task.wait(0.05)
+                busy = false
+            end)
+        end
+    end)
+end
+
+local function SetupSkillCheck()
+    pcall(function()
+        if SkillHeartbeat then SkillHeartbeat:Disconnect() end
+        local pg = LocalPlayer:FindFirstChild("PlayerGui")
+        if not pg then return end
+        local prompt = pg:FindFirstChild("SkillCheckPromptGui")
+        if not prompt then return end
+        local check = prompt:FindFirstChild("Check")
+        if not check then return end
+        check:GetPropertyChangedSignal("Visible"):Connect(function()
+            if Config.AUTO_SkillCheck and check.Visible then
+                startSkillCheck()
+            end
+        end)
+    end)
+end
+
+-- ══════════════════════════════════════════
+--   AUTO PARRY
+-- ══════════════════════════════════════════
+local function isInParryRange(killerChar)
+    local myRoot = GetCharacterRoot()
+    if not myRoot or not killerChar then return false end
+    local enemyRoot = killerChar:FindFirstChild("HumanoidRootPart")
+    if not enemyRoot then return false end
+    return (enemyRoot.Position - myRoot.Position).Magnitude <= Config.PARRY_Distance
+end
+
+local function isFacingTarget(targetChar)
+    if not Config.PARRY_RequireFacing then return true end
+    local myChar = LocalPlayer.Character
+    if not myChar then return false end
+    local myRoot = myChar:FindFirstChild("HumanoidRootPart")
+    local enemyRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+    if not myRoot or not enemyRoot then return false end
+    local enemyForward = enemyRoot.CFrame.LookVector
+    local directionToMe = (myRoot.Position - enemyRoot.Position).Unit
+    return enemyForward:Dot(directionToMe) >= Config.PARRY_FaceSensitivity
+end
+
+local function pressRightClick()
+    local vim = game:GetService("VirtualInputManager")
+    vim:SendMouseButtonEvent(0, 0, 1, true, game, 0)
+    task.wait()
+    vim:SendMouseButtonEvent(0, 0, 1, false, game, 0)
+end
+
+local function GetParryButton()
+    local current = LocalPlayer:FindFirstChild("PlayerGui")
+    for segment in string.gmatch("Survivor-mob.Controls.Gui-mob", "[^%.]+") do
+        current = current and current:FindFirstChild(segment)
+    end
+    return current
+end
+
+local function executeParryNow()
+    ParryActive = true
+    if UserInputService.TouchEnabled then
+        local btn = GetParryButton()
+        if btn and btn:IsA("GuiObject") then
+            local pos  = btn.AbsolutePosition
+            local size = btn.AbsoluteSize
+            local inset = GuiService:GetGuiInset()
+            local x = pos.X + size.X/2 + inset.X
+            local y = pos.Y + size.Y/2 + inset.Y
+            local vim = game:GetService("VirtualInputManager")
+            vim:SendTouchEvent(8823, 0, x, y)
+            task.wait(0.01)
+            vim:SendTouchEvent(8823, 2, x, y)
+        end
+    else
+        pressRightClick()
+    end
+    task.delay(0.3, function()
+        ParryActive = false
+    end)
+end
+
+local function doParry()
+    local now = tick()
+    if now - LastParryTime < PARRY_DEBOUNCE then return end
+    LastParryTime = now
+    executeParryNow()
+end
+
+local HookedKillers = {}
+
+local function hookKiller(char)
+    if HookedKillers[char] then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum then return end
+    local animator = hum:FindFirstChildOfClass("Animator")
+    if not animator then return end
+    local conn = animator.AnimationPlayed:Connect(function(track)
+        if not Config.AUTO_Parry then return end
+        local anim = track.Animation
+        if not anim then return end
+        local id = anim.AnimationId:match("%d+")
+        if not id then return end
+        local fullId = "rbxassetid://" .. id
+        if KillerAnims[fullId] then
+            if Config.PARRY_EarlyTrigger and Config.PARRY_EarlyOffset > 0 then
+                if not isInParryRange(char) then return end
+                if Config.PARRY_DirectCall then
+                    doParry()
+                else
+                    task.spawn(function() doParry() end)
+                end
+            elseif Config.PARRY_DirectCall then
+                if not isInParryRange(char) then return end
+                if not isFacingTarget(char) then return end
+                doParry()
+            else
+                task.spawn(function()
+                    if not Config.AUTO_Parry then return end
+                    if not isInParryRange(char) then return end
+                    if not isFacingTarget(char) then return end
+                    doParry()
+                end)
+            end
+        end
+    end)
+    HookedKillers[char] = conn
+    char.AncestryChanged:Connect(function(_, newParent)
+        if newParent == nil then
+            if HookedKillers[char] then
+                pcall(function() conn:Disconnect() end)
+                HookedKillers[char] = nil
+            end
+        end
+    end)
+end
+
+local function scanKillersForParry()
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and IsKiller(p) and p.Character then
+            if not HookedKillers[p.Character] then
+                hookKiller(p.Character)
+            end
+        end
+    end
+end
+
+Players.PlayerAdded:Connect(function(p)
+    p.CharacterAdded:Connect(function(char)
+        task.wait(0.5)
+        if IsKiller(p) and Config.AUTO_Parry then
+            hookKiller(char)
+        end
+    end)
+end)
+
+for _, p in pairs(Players:GetPlayers()) do
+    if p ~= LocalPlayer and IsKiller(p) then
+        p.CharacterAdded:Connect(function(char)
+            task.wait(0.5)
+            if Config.AUTO_Parry then
+                hookKiller(char)
+            end
+        end)
+    end
+end
+
+local Predictive = {
+    lastVel  = {},
+    lastFire = {},
+    COOLDOWN = 0.4,
+}
+
+local PredictiveConn = nil
+
+local function StartPredictiveParry()
+    if PredictiveConn then PredictiveConn:Disconnect(); PredictiveConn = nil end
+    PredictiveConn = RunService.RenderStepped:Connect(function()
+        if not Config.AUTO_Parry or not Config.PARRY_Predictive then return end
+        local myRoot = GetCharacterRoot()
+        if not myRoot then return end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p == LocalPlayer or not IsKiller(p) then continue end
+            local char = p.Character
+            if not char then continue end
+            local killerRoot = char:FindFirstChild("HumanoidRootPart")
+            if not killerRoot then continue end
+            local dist = (killerRoot.Position - myRoot.Position).Magnitude
+            if dist > Config.PARRY_Distance then
+                Predictive.lastVel[char]  = nil
+                Predictive.lastFire[char] = nil
+                continue
+            end
+            local vel = killerRoot.AssemblyLinearVelocity
+            local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+            local prevVel  = Predictive.lastVel[char]
+            local prevSpeed = prevVel and Vector3.new(prevVel.X, 0, prevVel.Z).Magnitude or 0
+            Predictive.lastVel[char] = vel
+            local speedDelta = speed - prevSpeed
+            if speedDelta < Config.PARRY_PredictThreshold then continue end
+            local toMe = (myRoot.Position - killerRoot.Position)
+            toMe = Vector3.new(toMe.X, 0, toMe.Z)
+            if toMe.Magnitude < 0.01 then continue end
+            local velFlat = Vector3.new(vel.X, 0, vel.Z)
+            if velFlat.Magnitude < 0.01 then continue end
+            local dot = velFlat.Unit:Dot(toMe.Unit)
+            if dot < 0.5 then continue end
+            local now = tick()
+            local lastFire = Predictive.lastFire[char] or 0
+            if now - lastFire < Predictive.COOLDOWN then continue end
+            Predictive.lastFire[char] = now
+            if Config.PARRY_RequireFacing and not isFacingTarget(char) then continue end
+            doParry()
+        end
+    end)
+end
+
+local function StopPredictiveParry()
+    if PredictiveConn then PredictiveConn:Disconnect(); PredictiveConn = nil end
+    Predictive.lastVel  = {}
+    Predictive.lastFire = {}
+end
+
+local function updateParryCircle()
+    if not Config.PARRY_ShowRange then
+        if ParryCircle then
+            ParryCircle:Destroy()
+            ParryCircle = nil
+        end
+        return
+    end
+    local myRoot = GetCharacterRoot()
+    if not myRoot then
+        if ParryCircle then
+            ParryCircle:Destroy()
+            ParryCircle = nil
+        end
+        return
+    end
+    if not ParryCircle then
+        ParryCircle = Instance.new("Part")
+        ParryCircle.Shape = Enum.PartType.Cylinder
+        ParryCircle.Anchored = true
+        ParryCircle.CanCollide = false
+        ParryCircle.Material = Enum.Material.Neon
+        ParryCircle.Name = "ParryRangeCircle"
+        ParryCircle.Parent = Workspace
+    end
+    local size = Config.PARRY_Distance * 2
+    ParryCircle.Size = Vector3.new(0.2, size, size)
+    local yOffset = myRoot.Size.Y / 2 + 1.5
+    ParryCircle.CFrame = CFrame.new(myRoot.Position - Vector3.new(0, yOffset, 0)) * CFrame.Angles(0, 0, math.rad(90))
+    ParryCircle.Color = Config.PARRY_RangeColor
+    ParryCircle.Transparency = 0.9
+end
+
+-- ══════════════════════════════════════════
+--   CHAMS
+-- ══════════════════════════════════════════
+local Chams = {Objects={}}
+
+function Chams.Create(target, cd, label)
+    if not target or not target:IsA("Instance") then return end
+    if not target.Parent then return end
+    if Chams.Objects[target] then Chams.Remove(target) end
+    pcall(function()
+        local ex = target:FindFirstChild("_XraxorChams")
+        if ex then ex:Destroy() end
+        local el = target:FindFirstChild("_XraxorLabel")
+        if el then el:Destroy() end
+    end)
+    local hl
+    local ok = pcall(function()
+        hl = Instance.new("Highlight")
+        hl.Name             = "_XraxorChams"
+        hl.Adornee          = target
+        hl.FillColor        = cd.fill
+        hl.OutlineColor     = cd.outline
+        hl.FillTransparency = cd.fillTrans
+        hl.OutlineTransparency = 0
+        hl.DepthMode        = Enum.HighlightDepthMode.AlwaysOnTop
+        hl.Parent           = target
+    end)
+    if not ok or not hl then return end
+    local data = {highlight=hl, target=target, cdType=cd}
+    if label then
+        pcall(function()
+            local anchor = target:IsA("Model") and
+                (target.PrimaryPart or target:FindFirstChildWhichIsA("BasePart")) or target
+            if not anchor then return end
+            local bb = Instance.new("BillboardGui")
+            bb.Name           = "_XraxorLabel"
+            bb.Size           = UDim2.new(0, 130, 0, 20)
+            bb.AlwaysOnTop    = true
+            bb.StudsOffset    = Vector3.new(0, 4, 0)
+            bb.Adornee        = anchor
+            bb.Parent         = target
+            local tl = Instance.new("TextLabel")
+            tl.Size                   = UDim2.new(1, 0, 1, 0)
+            tl.BackgroundTransparency = 1
+            tl.TextColor3             = Color3.fromRGB(255, 255, 255)
+            tl.TextStrokeColor3       = Color3.new(0, 0, 0)
+            tl.TextStrokeTransparency = 0
+            tl.Font                   = Enum.Font.GothamBold
+            tl.TextSize               = 11
+            tl.Text                   = label
+            tl.Parent                 = bb
+            data.billboard = bb
+            data.textLabel = tl
+        end)
+    end
+    Chams.Objects[target] = data
+end
+
+function Chams.SetColor(target, cd)
+    local d = Chams.Objects[target]
+    if not d then return end
+    if not d.highlight or not d.highlight.Parent then
+        Chams.Objects[target] = nil
+        return
+    end
+    pcall(function()
+        d.highlight.FillColor        = cd.fill
+        d.highlight.OutlineColor     = cd.outline
+        d.highlight.FillTransparency = cd.fillTrans
+    end)
+    d.cdType = cd
+end
+
+function Chams.UpdateLabel(target, text)
+    local d = Chams.Objects[target]
+    if not d or not d.textLabel then return end
+    pcall(function() d.textLabel.Text = text end)
+end
+
+function Chams.Has(target)
+    local d = Chams.Objects[target]
+    if not d then return false end
+    if not d.highlight or not d.highlight.Parent then
+        Chams.Objects[target] = nil
+        return false
+    end
+    return true
+end
+
+function Chams.Remove(target)
+    local d = Chams.Objects[target]
+    if d then
+        if d.highlight then pcall(function() d.highlight:Destroy() end) end
+        if d.billboard then pcall(function() d.billboard:Destroy() end) end
+        Chams.Objects[target] = nil
+    end
+    if target and target.Parent then
+        pcall(function()
+            local ex = target:FindFirstChild("_XraxorChams")
+            if ex then ex:Destroy() end
+            local el = target:FindFirstChild("_XraxorLabel")
+            if el then el:Destroy() end
+        end)
+    end
+end
+
+function Chams.ClearAll()
+    for target, d in pairs(Chams.Objects) do
+        if d.highlight then pcall(function() d.highlight:Destroy() end) end
+        if d.billboard then pcall(function() d.billboard:Destroy() end) end
+    end
+    Chams.Objects = {}
+end
+
+-- ══════════════════════════════════════════
+--   ESP SKILL — FIXED VERSION
+-- ══════════════════════════════════════════
+local SkillNameSet = {
+    ["Parrying Dagger"]  = true,
+    ["Twist of Fate"]    = true,
+    ["Gate"]             = true,
+    ["Adrenaline Shot"]  = true,
+    ["Bandage"]          = true,
+    ["Flashlight"]       = true,
+    ["Holy Water"]       = true,
+    ["Motion Tracker"]   = true,
+    ["Riot Shield"]      = true,
+    ["Shadow Clone"]     = true,
+    ["Shadow Clone Max"] = true,
+}
+
+local SkillImageMap = {
+    ["Twist of Fate"]    = "rbxassetid://98397448432071",
+    ["Gate"]             = "rbxassetid://131249244284700",
+    ["Adrenaline Shot"]  = "rbxassetid://135388781922226",
+    ["Bandage"]          = "rbxassetid://97791520639443",
+    ["Flashlight"]       = "rbxassetid://103299939715311",
+    ["Holy Water"]       = "rbxassetid://86130208614143",
+    ["Motion Tracker"]   = "rbxassetid://92303584765773",
+    ["Riot Shield"]      = "rbxassetid://95718705901699",
+    ["Shadow Clone"]     = "rbxassetid://134088840518889",
+    ["Shadow Clone Max"] = "rbxassetid://110413686590821",
+    ["Parrying Dagger"]  = "rbxassetid://76822757630703",
+}
+
+local function GetPlayerSkill(player)
+    local ok, result = pcall(function()
+        local charModel = workspace:FindFirstChild(player.Name)
+        if not charModel then return nil end
+        for _, child in ipairs(charModel:GetChildren()) do
+            if child:IsA("Model") and SkillNameSet[child.Name] then
+                return child.Name
+            end
+        end
+        return nil
+    end)
+    if ok then return result end
+    return nil
+end
+
+-- ══════════════════════════════════════════
+--   BILLBOARD SKILL — COMPACT + OUTLINE PUTIH
+-- ══════════════════════════════════════════
+local SkillBillboards = {}
+local SKILL_ESP_MAX_DIST = 30  -- Hardcoded 30 studs, tidak bisa diubah dari UI
+
+local function CreateSkillBillboard(char, skillName, imageId)
+    local old = char:FindFirstChild("_XraxorSkillBB")
+    if old then old:Destroy() end
+
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+
+    local bb = Instance.new("BillboardGui")
+    bb.Name           = "_XraxorSkillBB"
+    bb.AlwaysOnTop    = true
+    bb.Size           = UDim2.new(0, 28, 0, 28)
+    bb.StudsOffset    = Vector3.new(0, -4.5, 0)    -- di bawah kaki, agak jauh
+    bb.Adornee        = root
+    bb.Parent         = char
+
+    -- Image only (no background frame, no text label)
+    local img = Instance.new("ImageLabel")
+    img.Name                   = "_SkillIcon"
+    img.Size                   = UDim2.new(1, 0, 1, 0)
+    img.Position               = UDim2.new(0, 0, 0, 0)
+    img.BackgroundTransparency = 1
+    img.Image                  = imageId or ""
+    img.Parent                 = bb
+
+    return bb
+end
+
+local function UpdateSkillBillboards()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer then continue end
+
+        local char   = p.Character
+        local isK    = IsKiller(p)
+        local isSurv = IsSurvivor(p)
+        local fSkill = (isK and Config.KILL_ESP_Skill)
+                    or (isSurv and Config.SURV_ESP_Skill)
+                    or false
+
+        -- Sembunyikan jika ESP mati atau skill ESP mati
+        if not char or not Config.ESP_Enabled or not fSkill then
+            if SkillBillboards[p] then
+                pcall(function() SkillBillboards[p]:Destroy() end)
+                SkillBillboards[p] = nil
+            end
+            if char then
+                local old = char:FindFirstChild("_XraxorSkillBB")
+                if old then pcall(function() old:Destroy() end) end
+            end
+            continue
+        end
+
+        -- ══ CEK JARAK HARDCODED 30 STUDS ══
+        local root   = char:FindFirstChild("HumanoidRootPart")
+        local myRoot = GetCharacterRoot()
+        local dist   = (root and myRoot)
+                    and (root.Position - myRoot.Position).Magnitude
+                    or math.huge
+
+        if dist > SKILL_ESP_MAX_DIST then
+            -- Jarak > 30 studs → destroy billboard, jangan tampilkan
+            if SkillBillboards[p] then
+                pcall(function() SkillBillboards[p]:Destroy() end)
+                SkillBillboards[p] = nil
+            end
+            local old = char:FindFirstChild("_XraxorSkillBB")
+            if old then pcall(function() old:Destroy() end) end
+            continue
+        end
+        -- ══ END CEK JARAK ══
+
+        local skillName = GetPlayerSkill(p)
+
+        if not skillName then
+            if SkillBillboards[p] then
+                pcall(function() SkillBillboards[p]:Destroy() end)
+                SkillBillboards[p] = nil
+            end
+            continue
+        end
+
+        local imageId    = SkillImageMap[skillName] or ""
+        local existingBB = char:FindFirstChild("_XraxorSkillBB")
+
+        if not existingBB then
+            SkillBillboards[p] = CreateSkillBillboard(char, skillName, imageId)
+        else
+            local icon = existingBB:FindFirstChild("_SkillIcon")
+            local lbl  = existingBB:FindFirstChild("_SkillName")
+            if icon and icon.Image ~= imageId then
+                pcall(function()
+                    icon.Image = imageId
+                    if lbl then lbl.Text = skillName end
+                end)
+            end
+            SkillBillboards[p] = existingBB
+        end
+    end
+
+    for p, bb in pairs(SkillBillboards) do
+        if not p or not p.Parent then
+            pcall(function() bb:Destroy() end)
+            SkillBillboards[p] = nil
+        end
+    end
+end
+
+local function ClearAllSkillBillboards()
+    for p, bb in pairs(SkillBillboards) do
+        pcall(function() bb:Destroy() end)
+    end
+    SkillBillboards = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character then
+            local old = p.Character:FindFirstChild("_XraxorSkillBB")
+            if old then pcall(function() old:Destroy() end) end
+        end
+    end
+end
+
+-- ══════════════════════════════════════════
+--   ESP DRAWINGS
+-- ══════════════════════════════════════════
+local ESP = {cache={}, objectCache={}}
+
+function ESP.create()
+    local box = {}
+    for i=1,4 do box[i]=Drawing.new("Line"); box[i].Visible=false end
+    local line = Drawing.new("Line"); line.Visible=false
+    return {
+        Box=box,
+        Line=line,
+        Name=Drawing.new("Text"),
+        Dist=Drawing.new("Text"),
+        HealthText=Drawing.new("Text"),
+        HealthBarBg=Drawing.new("Square"),
+        HealthBarFill=Drawing.new("Square"),
+        RoleText=Drawing.new("Text"),
+        Offscreen=Drawing.new("Triangle"),
+        OffscreenText=Drawing.new("Text"),
+    }
+end
+
+function ESP.setup(esp)
+    for _,l in ipairs(esp.Box) do l.Thickness=Tuning.Box_Thickness; l.Visible=false end
+    esp.Line.Thickness=1.5; esp.Line.Visible=false; esp.Line.Transparency=0.3
+    esp.Name.Size=13; esp.Name.Font=Drawing.Fonts.Monospace
+    esp.Name.Center=true; esp.Name.Outline=true; esp.Name.Visible=false
+    esp.Dist.Size=12; esp.Dist.Font=Drawing.Fonts.Monospace
+    esp.Dist.Center=true; esp.Dist.Outline=true
+    esp.Dist.Color=Color3.fromRGB(200,200,200); esp.Dist.Visible=false
+    esp.HealthText.Size=12; esp.HealthText.Font=Drawing.Fonts.Monospace
+    esp.HealthText.Center=true; esp.HealthText.Outline=true; esp.HealthText.Visible=false
+    esp.HealthBarBg.Filled=true; esp.HealthBarBg.Visible=false; esp.HealthBarBg.Color=Color3.fromRGB(25,25,25)
+    esp.HealthBarFill.Filled=true; esp.HealthBarFill.Visible=false
+    esp.RoleText.Size=12; esp.RoleText.Font=Drawing.Fonts.Monospace
+    esp.RoleText.Center=true; esp.RoleText.Outline=true; esp.RoleText.Visible=false
+    esp.Offscreen.Filled=true; esp.Offscreen.Visible=false
+    esp.OffscreenText.Size=12; esp.OffscreenText.Font=Drawing.Fonts.Monospace
+    esp.OffscreenText.Center=true; esp.OffscreenText.Outline=true; esp.OffscreenText.Visible=false
+end
+
+function ESP.hide(esp)
+    if not esp then return end
+    for _,l in ipairs(esp.Box) do l.Visible=false end
+    esp.Line.Visible=false
+    esp.Name.Visible=false; esp.Dist.Visible=false
+    esp.HealthText.Visible=false; esp.RoleText.Visible=false
+    esp.HealthBarBg.Visible=false; esp.HealthBarFill.Visible=false
+    esp.Offscreen.Visible=false; esp.OffscreenText.Visible=false
+end
+
+function ESP.destroy(esp)
+    if not esp then return end
+    pcall(function()
+        for _,l in ipairs(esp.Box) do l:Remove() end
+        esp.Line:Remove()
+        esp.Name:Remove(); esp.Dist:Remove()
+        esp.HealthText:Remove(); esp.RoleText:Remove()
+        esp.HealthBarBg:Remove(); esp.HealthBarFill:Remove()
+        esp.Offscreen:Remove(); esp.OffscreenText:Remove()
+    end)
+end
+
+function ESP.hideAll() for _,e in pairs(ESP.cache) do ESP.hide(e) end end
+
+function ESP.cleanup()
+    local valid={}; for _,p in ipairs(Players:GetPlayers()) do valid[p]=true end
+    for player,esp in pairs(ESP.cache) do
+        if not valid[player] then
+            ESP.hide(esp); ESP.destroy(esp)
+            ESP.cache[player]=nil
+        end
+    end
+end
+
+function ESP.step(cam, screenSize, screenCenter)
+    if not Config.ESP_Enabled then ESP.hideAll(); return end
+    ESP.cleanup()
+    for _,player in ipairs(Players:GetPlayers()) do
+        if player~=LocalPlayer then
+            local char=player.Character
+            if not char or not char:FindFirstChild("HumanoidRootPart") then
+                if ESP.cache[player] then ESP.hide(ESP.cache[player]) end
+                if char then Chams.Remove(char) end
+            else
+                local isK  = IsKiller(player)
+                local isSurv = IsSurvivor(player)
+                local show = (isK and Config.ESP_Killer) or (isSurv and Config.ESP_Survivor)
+
+                if not show then
+                    if ESP.cache[player] then ESP.hide(ESP.cache[player]) end
+                else
+                    if not ESP.cache[player] then
+                        ESP.cache[player]=ESP.create(); ESP.setup(ESP.cache[player])
+                    end
+                    ESP.render(ESP.cache[player], player, char, cam, screenSize, screenCenter)
+                end
+
+                if isSurv and Config.CHAMS_Survivor then
+                    local cd = Config.CHAMS_SurvivorColor
+                    if not Chams.Has(char) then
+                        Chams.Create(char, cd, nil)
+                    else
+                        Chams.SetColor(char, cd)
+                    end
+                elseif isK and Config.CHAMS_Killer then
+                    local cd = Config.CHAMS_KillerColor
+                    if not Chams.Has(char) then
+                        Chams.Create(char, cd, nil)
+                    else
+                        Chams.SetColor(char, cd)
+                    end
+                else
+                    if Chams.Has(char) then Chams.Remove(char) end
+                end
+            end
+        end
+    end
+end
+
+function ESP.render(esp, player, char, cam, screenSize, screenCenter)
+    local root = char:FindFirstChild("HumanoidRootPart")
+    local head = char:FindFirstChild("Head")
+    local hum  = char:FindFirstChildOfClass("Humanoid")
+    if not root or not head then ESP.hide(esp); return end
+
+    local myRoot = GetCharacterRoot()
+    local dist   = myRoot and (root.Position - myRoot.Position).Magnitude or 0
+    if dist > Config.ESP_MaxDist then ESP.hide(esp); return end
+
+    local isKillerP = IsKiller(player)
+    local visible   = Cache.Visibility[player]
+
+    local col
+    if isKillerP then
+        col = visible and Colors.KillerVis or Colors.Killer
+    else
+        col = visible and Colors.SurvivorVis or Colors.Survivor
+    end
+
+    local fBox, fLine, fName, fHealth, fRole, fDist, fOffscr
+    if isKillerP then
+        fBox    = Config.KILL_ESP_Box
+        fLine   = Config.KILL_ESP_Line
+        fName   = Config.KILL_ESP_Name
+        fHealth = false
+        fRole   = Config.KILL_ESP_Role
+        fDist   = Config.KILL_ESP_Distance
+        fOffscr = Config.KILL_ESP_Offscreen
+    else
+        fBox    = Config.SURV_ESP_Box
+        fLine   = Config.SURV_ESP_Line
+        fName   = Config.SURV_ESP_Name
+        fHealth = Config.SURV_ESP_Health
+        fRole   = Config.SURV_ESP_Role
+        fDist   = Config.SURV_ESP_Distance
+        fOffscr = Config.SURV_ESP_Offscreen
+    end
+
+    local hp    = hum and math.floor(hum.Health)    or 0
+    local maxHp = hum and math.floor(hum.MaxHealth) or 100
+    local pct   = maxHp > 0 and (hp / maxHp) or 0
+    local hpColor
+    if pct > 0.60 then
+        hpColor = Color3.fromRGB(80, 255, 80)
+    elseif pct > 0.20 then
+        hpColor = Color3.fromRGB(255, 165, 0)
+    else
+        hpColor = Color3.fromRGB(255, 50, 50)
+    end
+
+    local distStr = math.floor(dist).."m"
+    local roleStr = isKillerP and "Killer" or "Survivor"
+
+    local headPos = head.Position + Vector3.new(0, 0.5, 0)
+    local feetPos = root.Position - Vector3.new(0, 3, 0)
+
+    local rs = cam:WorldToViewportPoint(root.Position)
+    local hs = cam:WorldToViewportPoint(headPos)
+    local fs = cam:WorldToViewportPoint(feetPos)
+
+    if not hs or not fs then ESP.hide(esp); return end
+
+    local onScreen = rs.Z > 0
+        and rs.X > 0 and rs.X < screenSize.X
+        and rs.Y > 0 and rs.Y < screenSize.Y
+
+    if not onScreen then
+        for _,l in ipairs(esp.Box) do l.Visible=false end
+        esp.Line.Visible=false
+        esp.Name.Visible=false; esp.Dist.Visible=false
+        esp.HealthText.Visible=false; esp.RoleText.Visible=false
+        esp.HealthBarBg.Visible=false; esp.HealthBarFill.Visible=false
+
+        if fOffscr then
+            local dx,dy = rs.X-screenCenter.X, rs.Y-screenCenter.Y
+            local angle = math.atan2(dy,dx); local edge=55
+            local ax = math.clamp(screenCenter.X+math.cos(angle)*(screenSize.X/2-edge),edge,screenSize.X-edge)
+            local ay = math.clamp(screenCenter.Y+math.sin(angle)*(screenSize.Y/2-edge),edge,screenSize.Y-edge)
+            local fwd   = Vector2.new(math.cos(angle), math.sin(angle))
+            local right = Vector2.new(-fwd.Y, fwd.X)
+            local pos = Vector2.new(ax,ay); local sz=12
+            esp.Offscreen.PointA = pos+fwd*sz
+            esp.Offscreen.PointB = pos-fwd*sz/2-right*sz/2
+            esp.Offscreen.PointC = pos-fwd*sz/2+right*sz/2
+            esp.Offscreen.Color  = col
+            esp.Offscreen.Visible= true
+            local angleDeg = math.deg(angle)
+            local arrowChar = ">"
+            if angleDeg>=-45 and angleDeg<45 then arrowChar=">"
+            elseif angleDeg>=45 and angleDeg<135 then arrowChar="v"
+            elseif angleDeg>=135 or angleDeg<-135 then arrowChar="<"
+            else arrowChar="^" end
+            esp.OffscreenText.Text     = math.floor(dist).."M "..arrowChar
+            esp.OffscreenText.Color    = col
+            esp.OffscreenText.Position = Vector2.new(ax, ay+sz+4)
+            esp.OffscreenText.Visible  = true
+        else
+            esp.Offscreen.Visible=false
+            esp.OffscreenText.Visible=false
+        end
+        return
+    end
+
+    esp.Offscreen.Visible=false
+    esp.OffscreenText.Visible=false
+
+    local boxTop    = hs.Y
+    local boxBottom = fs.Y
+    if not boxTop or not boxBottom then ESP.hide(esp); return end
+    if boxTop < -1000 or boxBottom < -1000 then ESP.hide(esp); return end
+
+    local boxH = math.abs(boxBottom - boxTop)
+    local boxW = boxH * Tuning.Box_WidthRatio
+    local cx   = rs.X
+
+    if fBox then
+        esp.Box[1].From=Vector2.new(cx-boxW/2,boxTop);   esp.Box[1].To=Vector2.new(cx+boxW/2,boxTop)
+        esp.Box[2].From=Vector2.new(cx+boxW/2,boxTop);   esp.Box[2].To=Vector2.new(cx+boxW/2,boxBottom)
+        esp.Box[3].From=Vector2.new(cx+boxW/2,boxBottom);esp.Box[3].To=Vector2.new(cx-boxW/2,boxBottom)
+        esp.Box[4].From=Vector2.new(cx-boxW/2,boxBottom);esp.Box[4].To=Vector2.new(cx-boxW/2,boxTop)
+        for _,l in ipairs(esp.Box) do l.Color=col; l.Visible=true end
+    else
+        for _,l in ipairs(esp.Box) do l.Visible=false end
+    end
+
+    if fLine then
+        esp.Line.From    = Vector2.new(screenCenter.X, screenSize.Y)
+        esp.Line.To      = Vector2.new(cx, boxBottom)
+        esp.Line.Color   = col
+        esp.Line.Visible = true
+    else
+        esp.Line.Visible = false
+    end
+
+    local rowY = boxTop - 2
+
+    if fDist then
+        rowY = rowY - 15
+        esp.Dist.Text     = distStr
+        esp.Dist.Color    = Color3.fromRGB(200, 200, 200)
+        esp.Dist.Size     = 13
+        esp.Dist.Center   = true
+        esp.Dist.Position = Vector2.new(cx, rowY)
+        esp.Dist.Visible  = true
+    else
+        esp.Dist.Visible = false
+    end
+
+    if fHealth and not isKillerP then
+        local barW = 4
+        local barX = cx - boxW/2 - barW - 2
+        esp.HealthBarBg.Position = Vector2.new(barX, boxTop)
+        esp.HealthBarBg.Size     = Vector2.new(barW, boxH)
+        esp.HealthBarBg.Color    = Color3.fromRGB(25, 25, 25)
+        esp.HealthBarBg.Visible  = true
+        local fillH = math.max(1, boxH * pct)
+        esp.HealthBarFill.Position = Vector2.new(barX, boxTop + boxH - fillH)
+        esp.HealthBarFill.Size     = Vector2.new(barW, fillH)
+        esp.HealthBarFill.Color    = hpColor
+        esp.HealthBarFill.Visible  = true
+        esp.HealthText.Visible = false
+    else
+        esp.HealthBarBg.Visible   = false
+        esp.HealthBarFill.Visible = false
+        esp.HealthText.Visible    = false
+    end
+
+    if fName then
+        rowY = rowY - 15
+        esp.Name.Text     = player.Name
+        esp.Name.Color    = Color3.fromRGB(255, 255, 255)
+        esp.Name.Size     = 13
+        esp.Name.Center   = true
+        esp.Name.Position = Vector2.new(cx, rowY)
+        esp.Name.Visible  = true
+    else
+        esp.Name.Visible = false
+    end
+
+    if fRole then
+        rowY = rowY - 15
+        esp.RoleText.Text     = "[ "..roleStr.." ]"
+        esp.RoleText.Color    = col
+        esp.RoleText.Size     = 13
+        esp.RoleText.Center   = true
+        esp.RoleText.Position = Vector2.new(cx, rowY)
+        esp.RoleText.Visible  = true
+    else
+        esp.RoleText.Visible = false
+    end
+end
+
+-- ══════════════════════════════════════════
+--   HUD
+-- ══════════════════════════════════════════
+local HUD = {}
+
+pcall(function()
+    local sg = Instance.new("ScreenGui")
+    sg.Name = "XraxorHUD"
+    sg.ResetOnSpawn = false
+    sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    sg.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    HUD.Gui = sg
+
+    local frame = Instance.new("Frame")
+    frame.Name = "KillerStudsFrame"
+    frame.AnchorPoint = Vector2.new(0.5, 0)
+    frame.Position = UDim2.new(0.5, 0, 0, 8)
+    frame.Size = UDim2.new(0, 160, 0, 20)
+    frame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    frame.BackgroundTransparency = 0.4
+    frame.BorderSizePixel = 0
+    frame.Parent = sg
+    HUD.Frame = frame
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = frame
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(255, 255, 255)
+    stroke.Transparency = 0.75
+    stroke.Thickness = 1
+    stroke.Parent = frame
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Name = "StudsLabel"
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "Killers Studs : 0M"
+    lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    lbl.TextSize = 11
+    lbl.Font = Enum.Font.Code
+    lbl.TextXAlignment = Enum.TextXAlignment.Center
+    lbl.TextYAlignment = Enum.TextYAlignment.Center
+    lbl.Parent = frame
+    HUD.Label = lbl
+end)
+
+local function UpdateKillerStudsHUD()
+    if not HUD.Label or not HUD.Frame then return end
+    local myRoot = GetCharacterRoot()
+    local dist = 0
+    if myRoot then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and IsKiller(p) and p.Character then
+                local kr = p.Character:FindFirstChild("HumanoidRootPart")
+                if kr then
+                    dist = math.floor((kr.Position - myRoot.Position).Magnitude)
+                    break
+                end
+            end
+        end
+    end
+    local text = "Killers Studs : " .. dist .. "M"
+    HUD.Label.Text = text
+    HUD.Frame.Size = UDim2.new(0, #text * 6.5 + 16, 0, 20)
+end
+
+local function HideKillerStudsHUD()
+    if HUD.Gui then pcall(function() HUD.Gui:Destroy() end) end
+end
+
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness=1; FOVCircle.Color=Colors.Accent; FOVCircle.Filled=false
+FOVCircle.NumSides=60; FOVCircle.Transparency=0.8; FOVCircle.Visible=false
+
+-- ══════════════════════════════════════════
+--   CROSSHAIR
+-- ══════════════════════════════════════════
+local CrosshairDot = Drawing.new("Circle")
+CrosshairDot.Filled = true
+CrosshairDot.NumSides = 32
+CrosshairDot.Radius = 4
+CrosshairDot.Color = Color3.fromRGB(255,255,255)
+CrosshairDot.Transparency = 1
+CrosshairDot.Thickness = 0
+CrosshairDot.Visible = false
+
+local CrosshairOutline = Drawing.new("Circle")
+CrosshairOutline.Filled = false
+CrosshairOutline.NumSides = 32
+CrosshairOutline.Radius = 5
+CrosshairOutline.Color = Color3.fromRGB(0,0,0)
+CrosshairOutline.Transparency = 0.6
+CrosshairOutline.Thickness = 1
+CrosshairOutline.Visible = false
+
+local function UpdateCrosshair()
+    local cam = workspace.CurrentCamera
+    if not cam or not Config.CROSS_Enabled then
+        CrosshairDot.Visible = false
+        CrosshairOutline.Visible = false
+        return
+    end
+    local vp = cam.ViewportSize
+    local cx = vp.X/2 + Config.CROSS_OffX
+    local cy = vp.Y/2 + Config.CROSS_OffY
+    CrosshairDot.Position = Vector2.new(cx, cy)
+    CrosshairDot.Radius = Config.CROSS_Size
+    CrosshairDot.Color = Config.CROSS_Color
+    CrosshairDot.Visible = true
+    CrosshairOutline.Position = Vector2.new(cx, cy)
+    CrosshairOutline.Radius = Config.CROSS_Size + 1.5
+    CrosshairOutline.Visible = true
+end
+
+-- ══════════════════════════════════════════
+--   VEIL SILENT AIM
+-- ══════════════════════════════════════════
+local VeilConfig = {
+    SpearEnabled = false,
+    GunEnabled   = false,
+    SpearDamage  = 165,
+    AutoFire     = false,
+    TargetMode   = "Survivor",
+}
+
+local VeilRemote  = nil
+local GunRemote   = nil
+local GunTool     = nil
+
+local function GetVeilRemote()
+    if VeilRemote and VeilRemote.Parent then return VeilRemote end
+    pcall(function()
+        VeilRemote = ReplicatedStorage
+            :WaitForChild("Remotes", 3)
+            :WaitForChild("Killers", 3)
+            :WaitForChild("Veil", 3)
+            :WaitForChild("Spearthrow", 3)
+    end)
+    return VeilRemote
+end
+
+local function GetGunRemote()
+    if GunRemote and GunRemote.Parent then return GunRemote end
+    pcall(function()
+        GunRemote = ReplicatedStorage
+            :WaitForChild("Remotes", 3)
+            :WaitForChild("Items", 3)
+            :WaitForChild("Twist of Fate", 3)
+            :WaitForChild("Fire", 3)
+    end)
+    return GunRemote
+end
+
+local function GetGunTool()
+    if GunTool and GunTool.Parent then return GunTool end
+    local char = LocalPlayer.Character
+    if char then
+        GunTool = char:FindFirstChild("Twist of Fate")
+    end
+    if not GunTool then
+        local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+        if bp then GunTool = bp:FindFirstChild("Twist of Fate") end
+    end
+    return GunTool
+end
+
+local function GetNearestTarget()
+    local myRoot = GetCharacterRoot()
+    if not myRoot then return nil end
+    local best, bestDist = nil, math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer then continue end
+        local isValid = false
+        if VeilConfig.TargetMode == "Survivor" then
+            isValid = IsSurvivor(p)
+        elseif VeilConfig.TargetMode == "Killer" then
+            isValid = IsKiller(p)
+        end
+        if not isValid then continue end
+        local char = p.Character
+        local hrp  = char and char:FindFirstChild("HumanoidRootPart")
+        local hum  = char and char:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum or hum.Health <= 0 then continue end
+        local d = (hrp.Position - myRoot.Position).Magnitude
+        if d < bestDist then bestDist = d; best = p end
+    end
+    return best
+end
+
+local function CalcDirection(fromPos, toPos, targetVel)
+    local dist = (toPos - fromPos).Magnitude
+    local approxTime = dist / 85
+    local predictedPos = toPos
+    if targetVel then
+        predictedPos = toPos + targetVel * approxTime
+    end
+    local dir = (predictedPos - fromPos)
+    if dir.Magnitude < 0.01 then return Vector3.new(1, 0, 0) end
+    return dir.Unit
+end
+
+local Veil = {}
+
+function Veil.FireSpear()
+    if not VeilConfig.SpearEnabled then return end
+    local myRoot = GetCharacterRoot()
+    if not myRoot then return end
+    if GetRole() ~= "Killer" then return end
+    local target = GetNearestTarget()
+    if not target or not target.Character then return end
+    local tRoot = target.Character:FindFirstChild("HumanoidRootPart")
+    local tHum  = target.Character:FindFirstChildOfClass("Humanoid")
+    if not tRoot or not tHum or tHum.Health <= 0 then return end
+    local rem = GetVeilRemote()
+    if not rem then return end
+    local origin = myRoot.CFrame:PointToWorldSpace(Vector3.new(0.8, 1.2, -1.5))
+    local tVel  = tRoot.AssemblyLinearVelocity
+    local dir   = CalcDirection(origin, tRoot.Position, tVel)
+    pcall(function()
+        rem:FireServer(dir, VeilConfig.SpearDamage, origin)
+    end)
+end
+
+function Veil.FireGun()
+    if not VeilConfig.GunEnabled then return end
+    local myRoot = GetCharacterRoot()
+    if not myRoot then return end
+    local target = GetNearestTarget()
+    if not target or not target.Character then return end
+    local tRoot = target.Character:FindFirstChild("HumanoidRootPart")
+    local tHum  = target.Character:FindFirstChildOfClass("Humanoid")
+    if not tRoot or not tHum or tHum.Health <= 0 then return end
+    local rem  = GetGunRemote()
+    local tool = GetGunTool()
+    if not rem or not tool then return end
+    local origin = myRoot.Position + Vector3.new(0, 1.5, 0)
+    local BULLET_SPEED = 150
+    local tVel         = tRoot.AssemblyLinearVelocity
+    local dist         = (tRoot.Position - origin).Magnitude
+    local flightTime   = dist / BULLET_SPEED
+    local predictedPos = tRoot.Position + tVel * flightTime
+    local dist2        = (predictedPos - origin).Magnitude
+    local flightTime2  = dist2 / BULLET_SPEED
+    predictedPos       = tRoot.Position + tVel * flightTime2
+    local dir = predictedPos - origin
+    if dir.Magnitude < 0.01 then return end
+    dir = dir.Unit
+    pcall(function()
+        rem:FireServer(tool, dir)
+    end)
+end
+
+local VeilInputConn = nil
+local GunInputConn  = nil
+
+local function SetupVeilHooks()
+    if VeilInputConn then VeilInputConn:Disconnect(); VeilInputConn = nil end
+    if GunInputConn  then GunInputConn:Disconnect();  GunInputConn  = nil end
+    if not VeilConfig.SpearEnabled and not VeilConfig.GunEnabled then return end
+    VeilInputConn = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            if VeilConfig.SpearEnabled and not gameProcessed then
+                Veil.FireSpear()
+            end
+            if VeilConfig.GunEnabled then
+                Veil.FireGun()
+            end
+        end
+    end)
+end
+
+local AutoFireConn = nil
+local function SetAutoFire(enabled)
+    if AutoFireConn then AutoFireConn:Disconnect(); AutoFireConn = nil end
+    if not enabled then return end
+    local lastFire = 0
+    AutoFireConn = RunService.Heartbeat:Connect(function()
+        if not VeilConfig.AutoFire then return end
+        local now = tick()
+        if now - lastFire < 0.5 then return end
+        lastFire = now
+        if VeilConfig.SpearEnabled then Veil.FireSpear() end
+        if VeilConfig.GunEnabled   then Veil.FireGun()   end
+    end)
+end
+
+-- ══════════════════════════════════════════
+--   MAP CACHE
+-- ══════════════════════════════════════════
+local function ScanMap()
+    local map=Workspace:FindFirstChild("Map")
+    if not map then
+        Cache.Generators={};Cache.Gates={};Cache.Hooks={};Cache.Pallets={};Cache.Windows={}
+        return
+    end
+    local ng,ngt,nh,np,nw = {},{},{},{},{}
+    local seen = {}
+    for _,obj in ipairs(map:GetDescendants()) do
+        if obj:IsA("Model") and not seen[obj] then
+            local n = obj.Name
+            local isGen  = n == "Generator"
+            local isGate = n == "Gate"
+            local isHook = n == "Hook"
+            local isPal  = n:lower():find("pallet") ~= nil
+            if isGen or isGate or isHook or isPal then
+                local part = obj:FindFirstChildWhichIsA("BasePart", true)
+                if part then
+                    seen[obj] = true
+                    local entry = {model=obj, part=part}
+                    if     isGen  then table.insert(ng,  entry)
+                    elseif isGate then table.insert(ngt, entry)
+                    elseif isHook then table.insert(nh,  entry)
+                    elseif isPal  then table.insert(np,  entry)
+                    end
+                end
+            end
+        end
+    end
+    Cache.Generators=ng; Cache.Gates=ngt; Cache.Hooks=nh; Cache.Pallets=np; Cache.Windows=nw
+    local root=GetCharacterRoot()
+    if root and #Cache.Hooks>0 then
+        local closest,cd=nil,math.huge
+        for _,h in ipairs(Cache.Hooks) do
+            if h.part then
+                local d=(h.part.Position-root.Position).Magnitude
+                if d<cd then cd=d;closest=h end
+            end
+        end
+        Cache.ClosestHook=closest
+    end
+end
+
+local function UpdateVisibility()
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LocalPlayer and p.Character then
+            Cache.Visibility[p]=IsVisible(p.Character)
+        end
+    end
+end
+
+-- ══════════════════════════════════════════
+--   OBJECT ESP
+-- ══════════════════════════════════════════
+local function GetGeneratorProgress(genModel)
+    if not genModel then return nil end
+    local repairProg = genModel:FindFirstChild("RepairProgress", true)
+    if repairProg then
+        local v = tonumber(repairProg.Value)
+        if v ~= nil then
+            if v >= 0 and v <= 1 then
+                return math.clamp(math.floor(v * 100), 0, 100)
+            else
+                return math.clamp(math.floor(v), 0, 100)
+            end
+        end
+    end
+    for _, obj in ipairs(genModel:GetDescendants()) do
+        local attr = obj:GetAttribute("RepairProgress")
+        if attr ~= nil then
+            local v = tonumber(attr)
+            if v then
+                if v >= 0 and v <= 1 then return math.clamp(math.floor(v * 100), 0, 100) end
+                return math.clamp(math.floor(v), 0, 100)
+            end
+        end
+    end
+    local rootAttr = genModel:GetAttribute("RepairProgress")
+    if rootAttr ~= nil then
+        local v = tonumber(rootAttr)
+        if v then
+            if v >= 0 and v <= 1 then return math.clamp(math.floor(v * 100), 0, 100) end
+            return math.clamp(math.floor(v), 0, 100)
+        end
+    end
+    for _, obj in ipairs(genModel:GetDescendants()) do
+        if obj:IsA("NumberValue") or obj:IsA("IntValue") then
+            local n = obj.Name:lower()
+            if n:find("repair") or n:find("progress") or n:find("percent")
+            or n:find("charge") or n:find("complete") or n:find("fill") then
+                local v = tonumber(obj.Value)
+                if v ~= nil then
+                    if v >= 0 and v <= 1 then return math.clamp(math.floor(v * 100), 0, 100) end
+                    if v >= 0 and v <= 100 then return math.clamp(math.floor(v), 0, 100) end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function UpdateObjectESP(cam)
+    for _, obj in ipairs(Cache.Generators) do
+        local target = obj.model
+        if not target or not target.Parent then
+            Chams.Remove(target)
+            continue
+        end
+        if Config.ESP_Generator then
+            local prog     = GetGeneratorProgress(target)
+            local progText = prog ~= nil and (tostring(prog).."%") or "?%"
+            if Chams.Has(target) then
+                Chams.SetColor(target, ChamsColors.Generator)
+                Chams.UpdateLabel(target, "Generator | "..progText)
+            else
+                Chams.Create(target, ChamsColors.Generator, "Generator | "..progText)
+            end
+        else
+            Chams.Remove(target)
+        end
+    end
+    for _, obj in ipairs(Cache.Gates) do
+        local target = obj.model
+        if not target or not target.Parent then Chams.Remove(target); continue end
+        if Config.ESP_Gate then
+            if Chams.Has(target) then Chams.SetColor(target, ChamsColors.Gate)
+            else Chams.Create(target, ChamsColors.Gate, nil) end
+        else Chams.Remove(target) end
+    end
+    for _, obj in ipairs(Cache.Hooks) do
+        local target = obj.model
+        if not target or not target.Parent then Chams.Remove(target); continue end
+        if Config.ESP_Hook then
+            local isClose = Config.ESP_ClosestHook and obj == Cache.ClosestHook
+            local cd = isClose and ChamsColors.HookClose or ChamsColors.Hook
+            if Chams.Has(target) then Chams.SetColor(target, cd)
+            else Chams.Create(target, cd, nil) end
+        else Chams.Remove(target) end
+    end
+    for _, obj in ipairs(Cache.Pallets) do
+        local target = obj.model
+        if not target or not target.Parent then Chams.Remove(target); continue end
+        if Config.ESP_Pallet then
+            if Chams.Has(target) then Chams.SetColor(target, ChamsColors.Pallet)
+            else Chams.Create(target, ChamsColors.Pallet, nil) end
+        else Chams.Remove(target) end
+    end
+end
+
+-- ══════════════════════════════════════════
+--   TELEPORT HELPERS
+-- ══════════════════════════════════════════
+local function SafeTP(root, targetCF)
+    if not root then return end
+    for _,p in ipairs(LocalPlayer.Character:GetDescendants()) do
+        if p:IsA("BasePart") then p.CanCollide=false end
+    end
+    root.CFrame=targetCF
+    task.delay(0.3, function()
+        if LocalPlayer.Character then
+            for _,p in ipairs(LocalPlayer.Character:GetDescendants()) do
+                if p:IsA("BasePart") and p.Name~="HumanoidRootPart" then p.CanCollide=true end
+            end
+        end
+    end)
+end
+
+local function TeleportToGenerator()
+    if #Cache.Generators==0 then return false end
+    local sorted={}
+    for _,g in ipairs(Cache.Generators) do
+        table.insert(sorted,{gen=g, dist=GetDistance(g.part.Position)})
+    end
+    table.sort(sorted,function(a,b) return a.dist<b.dist end)
+    local idx = Config.TP_GenIndex
+    if idx > #sorted then idx = 1 end
+    local target = sorted[idx]
+    if not target then return false end
+    local root = GetCharacterRoot(); if not root then return false end
+    SafeTP(root, target.gen.part.CFrame + Vector3.new(0,Config.TP_Offset,0))
+    Config.TP_GenIndex = (idx % #sorted) + 1
+    return true
+end
+
+local function TeleportToGate()
+    if #Cache.Gates==0 then return false end
+    local closest,cd=nil,math.huge
+    for _,g in ipairs(Cache.Gates) do local d=GetDistance(g.part.Position); if d<cd then cd=d;closest=g end end
+    if not closest then return false end
+    local root=GetCharacterRoot(); if not root then return false end
+    SafeTP(root, closest.part.CFrame + Vector3.new(0,Config.TP_Offset,0))
+    return true
+end
+
+local function TeleportToHook()
+    if #Cache.Hooks==0 then return false end
+    local sorted={}
+    for _,h in ipairs(Cache.Hooks) do
+        if h.part then table.insert(sorted,{hook=h, dist=GetDistance(h.part.Position)}) end
+    end
+    table.sort(sorted,function(a,b) return a.dist<b.dist end)
+    if #sorted==0 then return false end
+    local idx = Config.TP_HookIndex
+    if idx > #sorted then idx = 1 end
+    local target = sorted[idx]
+    local root = GetCharacterRoot(); if not root then return false end
+    SafeTP(root, target.hook.part.CFrame + Vector3.new(0,Config.TP_Offset,0))
+    Config.TP_HookIndex = (idx % #sorted) + 1
+    return true
+end
+
+local function TeleportToPlayer()
+    if not Config.TP_TargetPlayer then return false end
+    local target = Players:FindFirstChild(Config.TP_TargetPlayer)
+    if not target or not target.Character then return false end
+    local tRoot = target.Character:FindFirstChild("HumanoidRootPart")
+    if not tRoot then return false end
+    local root = GetCharacterRoot(); if not root then return false end
+    local offset = tRoot.CFrame.RightVector * 3 + Vector3.new(0, Config.TP_Offset, 0)
+    SafeTP(root, CFrame.new(tRoot.Position + offset))
+    return true
+end
+
+local function GetKillerDistance()
+    local root=GetCharacterRoot(); if not root then return math.huge,nil end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LocalPlayer and IsKiller(p) then
+            local kr=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+            if kr then return (kr.Position-root.Position).Magnitude, kr.Position end
+        end
+    end
+    return math.huge, nil
+end
+
+local function TeleportAway()
+    if not Config.AUTO_TeleAway then return end
+    if GetRole()=="Killer" then return end
+    local now=tick(); if now-State.LastTeleAway<3 then return end
+    local root=GetCharacterRoot(); if not root then return end
+    local killerDist,killerPos=GetKillerDistance()
+    if killerDist>Config.AUTO_TeleAwayDist then return end
+    State.LastTeleAway=now
+    local bestSpot,bestDist=nil,0
+    for _,g in ipairs(Cache.Generators) do
+        if g.part and killerPos then
+            local d=(g.part.Position-killerPos).Magnitude
+            if d>bestDist then bestDist=d; bestSpot=g.part.Position end
+        end
+    end
+    if not bestSpot and killerPos then
+        local dir=(root.Position-killerPos).Unit
+        bestSpot=root.Position+dir*80
+    end
+    if bestSpot then SafeTP(root, CFrame.new(bestSpot+Vector3.new(0,Config.TP_Offset,0))) end
+end
+
+-- ══════════════════════════════════════════
+--   COMBAT
+-- ══════════════════════════════════════════
+local function AutoAttack()
+    if not Config.AUTO_Attack or GetRole()~="Killer" then return end
+    local root=GetCharacterRoot(); if not root then return end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LocalPlayer and p.Character then
+            local tr=p.Character:FindFirstChild("HumanoidRootPart")
+            if tr and (tr.Position-root.Position).Magnitude<=Config.AUTO_AttackRange then
+                pcall(function()
+                    local rem=ReplicatedStorage:FindFirstChild("Remotes")
+                    local atk=rem and rem:FindFirstChild("Attacks")
+                    local ba=atk and atk:FindFirstChild("BasicAttack")
+                    if ba then ba:FireServer(false) end
+                end); break
+            end
+        end
+    end
+end
+
+local LastDoubleTapTime=0
+local function DoubleTap()
+    if not Config.KILLER_DoubleTap or GetRole()~="Killer" then return end
+    if tick()-LastDoubleTapTime<0.5 then return end
+    pcall(function()
+        local rem=ReplicatedStorage:FindFirstChild("Remotes")
+        local atk=rem and rem:FindFirstChild("Attacks")
+        local ba=atk and atk:FindFirstChild("BasicAttack")
+        if ba then ba:FireServer(false); task.wait(0.05); ba:FireServer(false); LastDoubleTapTime=tick() end
+    end)
+end
+
+-- ══════════════════════════════════════════
+--   SPEED HACK
+-- ══════════════════════════════════════════
+local SpeedConn = nil
+
+local function GetOriginalSpeed()
+    local char = LocalPlayer.Character
+    if not char then return 16 end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum then return 16 end
+    if State.OriginalSpeed and State.OriginalSpeed ~= 16 then
+        return State.OriginalSpeed
+    end
+    local ws = hum.WalkSpeed
+    if ws > 0 and ws <= 30 then
+        State.OriginalSpeed = ws
+    end
+    return State.OriginalSpeed or 16
+end
+
+local function UpdateSpeed()
+    local char = LocalPlayer.Character; if not char then return end
+    local hum  = char:FindFirstChildOfClass("Humanoid"); if not hum then return end
+    if Config.SPEED_Enabled then
+        if not SpeedConn then
+            SpeedConn = RunService.RenderStepped:Connect(function()
+                if not Config.SPEED_Enabled then
+                    SpeedConn:Disconnect(); SpeedConn = nil; return
+                end
+                local c = LocalPlayer.Character; if not c then return end
+                local h = c:FindFirstChildOfClass("Humanoid"); if not h then return end
+                if Config.SPEED_Safe then
+                    local target  = Config.SPEED_Value
+                    local current = h.WalkSpeed
+                    if math.abs(current - target) > 0.5 then
+                        h.WalkSpeed = current + (target - current) * 0.3
+                    else
+                        h.WalkSpeed = target
+                    end
+                else
+                    h.WalkSpeed = Config.SPEED_Value
+                end
+            end)
+        end
+    else
+        if SpeedConn then SpeedConn:Disconnect(); SpeedConn = nil end
+        hum.WalkSpeed = GetOriginalSpeed()
+    end
+end
+
+local AntiAFK_Conn = nil
+local function StartAntiAFK()
+    if AntiAFK_Conn then AntiAFK_Conn:Disconnect(); AntiAFK_Conn = nil end
+    local lastMove = tick()
+    AntiAFK_Conn = RunService.Heartbeat:Connect(function()
+        if not Config.ANTI_AFK then return end
+        if tick() - lastMove > 60 then
+            lastMove = tick()
+            local char = LocalPlayer.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hum then
+                pcall(function()
+                    hum.Jump = true
+                    task.wait(0.1)
+                    hum.Jump = false
+                end)
+            end
+        end
+    end)
+end
+StartAntiAFK()
+
+local NoclipWasOn=false
+local function UpdateNoclip()
+    local char=LocalPlayer.Character; if not char then return end
+    if Config.NOCLIP_Enabled then
+        for _,p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
+        NoclipWasOn=true
+    elseif NoclipWasOn then
+        for _,p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") and p.Name~="HumanoidRootPart" then p.CanCollide=true end
+        end
+        NoclipWasOn=false
+    end
+end
+
+local InfJumpConn=nil
+local function SetupInfiniteJump()
+    if InfJumpConn then InfJumpConn:Disconnect(); InfJumpConn=nil end
+    InfJumpConn=UserInputService.JumpRequest:Connect(function()
+        if not Config.JUMP_Infinite then return end
+        local char=LocalPlayer.Character; if not char then return end
+        local hum=char:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end)
+end
+
+local OriginalJumpPower=nil
+local function UpdateJumpPower()
+    local char=LocalPlayer.Character; if not char then return end
+    local hum=char:FindFirstChildOfClass("Humanoid"); if not hum then return end
+    if not OriginalJumpPower then OriginalJumpPower=hum.JumpPower end
+    hum.JumpPower=Config.JUMP_Power; hum.UseJumpPower=true
+end
+
+-- ══════════════════════════════════════════
+--   MISC
+-- ══════════════════════════════════════════
+local FogCache={}
+local function RemoveFog()
+    pcall(function()
+        local lighting=game:GetService("Lighting")
+        for _,obj in ipairs(lighting:GetChildren()) do
+            if obj:IsA("Atmosphere") then
+                if not FogCache[obj] then FogCache[obj]={density=obj.Density,parent=obj.Parent} end
+                obj.Density=0
+            end
+        end
+        lighting.FogEnd=100000; lighting.FogStart=0
+    end)
+end
+local function RestoreFog()
+    pcall(function()
+        for obj,data in pairs(FogCache) do
+            if obj and obj.Parent then pcall(function() obj.Density=data.density or 0 end) end
+        end
+        FogCache={}
+        local lighting=game:GetService("Lighting"); lighting.FogEnd=1000
+    end)
+end
+local function UpdateFog()
+    if Config.NO_Fog~=State.LastFogState then
+        State.LastFogState=Config.NO_Fog
+        if Config.NO_Fog then RemoveFog() else RestoreFog() end
+    end
+end
+
+local AntiLagCache = {}
+local function SetAntiLag(v)
+    if v then
+        for _,obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("ParticleEmitter") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
+                AntiLagCache[obj] = obj.Enabled
+                pcall(function() obj.Enabled = false end)
+            end
+        end
+    else
+        for obj, was in pairs(AntiLagCache) do
+            pcall(function() if obj and obj.Parent then obj.Enabled = was end end)
+        end
+        AntiLagCache = {}
+    end
+end
+
+local FB_Orig = {}
+local function SetFullBright(v)
+    local lighting = game:GetService("Lighting")
+    if v then
+        if not FB_Orig.Ambient then
+            FB_Orig.Ambient       = lighting.Ambient
+            FB_Orig.OutdoorAmbient = lighting.OutdoorAmbient
+            FB_Orig.Brightness    = lighting.Brightness
+        end
+        lighting.Ambient        = Color3.fromRGB(255,255,255)
+        lighting.OutdoorAmbient = Color3.fromRGB(255,255,255)
+        lighting.Brightness     = 2
+    else
+        if FB_Orig.Ambient then
+            lighting.Ambient        = FB_Orig.Ambient
+            lighting.OutdoorAmbient = FB_Orig.OutdoorAmbient
+            lighting.Brightness     = FB_Orig.Brightness
+            FB_Orig = {}
+        end
+    end
+end
+
+local OrigCamFOV=nil
+local function UpdateCameraFOV()
+    local cam=workspace.CurrentCamera; if not cam then return end
+    if not OrigCamFOV then OrigCamFOV=cam.FieldOfView end
+    cam.FieldOfView=Config.CAM_FOVEnabled and Config.CAM_FOV or (OrigCamFOV or 70)
+end
+
+local OrigZoomMin = nil
+local OrigZoomMax = nil
+
+local function SetUnlimitedZoom(enabled)
+    if enabled then
+        if not OrigZoomMin then OrigZoomMin = LocalPlayer.CameraMinZoomDistance end
+        if not OrigZoomMax then OrigZoomMax = LocalPlayer.CameraMaxZoomDistance end
+        LocalPlayer.CameraMode = Enum.CameraMode.Classic
+        LocalPlayer.CameraMinZoomDistance = 0.5
+        LocalPlayer.CameraMaxZoomDistance = 9999
+    else
+        LocalPlayer.CameraMode = Enum.CameraMode.Classic
+        LocalPlayer.CameraMinZoomDistance = OrigZoomMin or 0.5
+        LocalPlayer.CameraMaxZoomDistance = OrigZoomMax or 400
+        OrigZoomMin = nil
+        OrigZoomMax = nil
+    end
+end
+
+-- ══════════════════════════════════════════
+--   GOD MODE
+-- ══════════════════════════════════════════
+local GodModeConn = nil
+local function SetGodMode(enabled)
+    if GodModeConn then
+        GodModeConn:Disconnect()
+        GodModeConn = nil
+    end
+    if not enabled then return end
+    GodModeConn = RunService.Heartbeat:Connect(function()
+        if not Config.GOD_Enabled then return end
+        local char = LocalPlayer.Character
+        local hum  = char and char:FindFirstChildOfClass("Humanoid")
+        if not hum or hum.MaxHealth <= 0 then return end
+        if hum.Health < (hum.MaxHealth * (Config.GOD_Threshold / 100)) then
+            hum.Health = hum.MaxHealth
+        end
+    end)
+end
+
+local function UpdateShiftLock()
+    if not Config.CAM_ShiftLock then return end
+    local char=LocalPlayer.Character; if not char then return end
+    local root=char:FindFirstChild("HumanoidRootPart"); local cam=workspace.CurrentCamera
+    if not root or not cam then return end
+    local flat=Vector3.new(cam.CFrame.LookVector.X,0,cam.CFrame.LookVector.Z).Unit
+    root.CFrame=CFrame.new(root.Position,root.Position+flat)
+end
+
+-- ══════════════════════════════════════════
+--   BEAT GAME
+-- ══════════════════════════════════════════
+local function BeatGameSurvivor()
+    if not Config.BEAT_Survivor then State.BeatSurvivorDone=false; State.LastFinishPos=nil; return end
+    if GetRole()~="Survivor" then return end
+    local root=GetCharacterRoot(); if not root then return end
+    local map=Workspace:FindFirstChild("Map"); if not map then return end
+    local exitPos=nil
+    pcall(function()
+        local finish=map:FindFirstChild("Finishline") or map:FindFirstChild("FinishLine") or map:FindFirstChild("Fininshline")
+        if finish then
+            if finish:IsA("BasePart") then exitPos=finish.Position
+            elseif finish:IsA("Model") then local p=finish:FindFirstChildWhichIsA("BasePart"); if p then exitPos=p.Position end end
+            return
+        end
+        for _,obj in ipairs(map:GetDescendants()) do
+            if obj.Name:lower():find("finish") then
+                if obj:IsA("BasePart") then exitPos=obj.Position; break
+                elseif obj:IsA("Model") then local p=obj:FindFirstChildWhichIsA("BasePart"); if p then exitPos=p.Position; break end end
+            end
+        end
+    end)
+    if not exitPos then return end
+    if State.LastFinishPos and (exitPos-State.LastFinishPos).Magnitude>50 then State.BeatSurvivorDone=false end
+    if State.BeatSurvivorDone then return end
+    root.CFrame=CFrame.new(exitPos+Vector3.new(0,3,0))
+    State.BeatSurvivorDone=true; State.LastFinishPos=exitPos
+end
+
+local function GetHP(hum) if not hum or hum.MaxHealth<=0 then return 0 end return hum.Health/hum.MaxHealth end
+local function IsDowned(hum) local p=GetHP(hum); return p<=0.25 and p>0 end
+local function IsAlive(hum) return GetHP(hum)>0.25 end
+
+local function BeatGameKiller()
+    if not Config.BEAT_Killer then State.KillerTarget=nil; return end
+    if GetRole()~="Killer" then State.KillerTarget=nil; return end
+    local root=GetCharacterRoot(); if not root then return end
+    local target=State.KillerTarget
+    if target and target.Character then
+        local tr=target.Character:FindFirstChild("HumanoidRootPart")
+        local th=target.Character:FindFirstChildOfClass("Humanoid")
+        if not tr or not th or not IsAlive(th) then State.KillerTarget=nil; target=nil end
+    else target=nil end
+    if not target then
+        local cd,closest=math.huge,nil
+        for _,p in ipairs(Players:GetPlayers()) do
+            if p~=LocalPlayer and IsSurvivor(p) and p.Character then
+                local pr=p.Character:FindFirstChild("HumanoidRootPart")
+                local ph=p.Character:FindFirstChildOfClass("Humanoid")
+                if pr and ph and IsAlive(ph) then
+                    local d=(pr.Position-root.Position).Magnitude
+                    if d<cd then cd=d; closest=p end
+                end
+            end
+        end
+        if closest then State.KillerTarget=closest; target=closest else return end
+    end
+    if not target or not target.Character then return end
+    local tr=target.Character:FindFirstChild("HumanoidRootPart")
+    local th=target.Character:FindFirstChildOfClass("Humanoid")
+    if not tr or not th or not IsAlive(th) then State.KillerTarget=nil; return end
+    for _,p in ipairs(LocalPlayer.Character:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
+    local dir=(root.Position-tr.Position).Unit
+    if dir.Magnitude~=dir.Magnitude then dir=Vector3.new(1,0,0) end
+    root.CFrame=CFrame.new(tr.Position+dir*3+Vector3.new(0,1,0), tr.Position)
+    pcall(function()
+        local rem=ReplicatedStorage:FindFirstChild("Remotes")
+        local atk=rem and rem:FindFirstChild("Attacks")
+        local ba=atk and atk:FindFirstChild("BasicAttack")
+        if ba then ba:FireServer(false) end
+    end)
+end
+
+-- Auto Hook
+local LastAutoHookTime=0
+local AHState={phase=0,target=nil,startTime=0}
+local function AH_SpamSpace(dur)
+    task.spawn(function()
+        local vim=game:GetService("VirtualInputManager"); local endT=tick()+dur
+        while tick()<endT do
+            pcall(function() vim:SendKeyEvent(true,Enum.KeyCode.Space,false,game); task.wait(0.05); vim:SendKeyEvent(false,Enum.KeyCode.Space,false,game) end)
+            task.wait(0.08)
+        end
+    end)
+end
+local function AH_IsOccupied(hook)
+    if not hook or not hook.part then return true end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LocalPlayer and IsSurvivor(p) and p.Character then
+            local pr=p.Character:FindFirstChild("HumanoidRootPart")
+            if pr and (pr.Position-hook.part.Position).Magnitude<8 then return true end
+        end
+    end
+    return false
+end
+local function AH_FindBestHook()
+    local root=GetCharacterRoot(); if not root then return nil end
+    local best,bd=nil,math.huge
+    for _,h in ipairs(Cache.Hooks) do
+        if h.part and h.part.Parent and not AH_IsOccupied(h) then
+            local d=(h.part.Position-root.Position).Magnitude
+            if d<bd then bd=d; best=h end
+        end
+    end
+    return best
+end
+local function AutoHook()
+    if not Config.KILLER_AutoHook or GetRole()~="Killer" then AHState.phase=0; AHState.target=nil; return end
+    local root=GetCharacterRoot(); if not root then return end
+    local char=LocalPlayer.Character; if not char then return end
+    if AHState.phase==3 then if tick()-AHState.startTime>2 then AHState.phase=0; AHState.target=nil; LastAutoHookTime=tick() end; return end
+    if AHState.phase==2 then
+        local h=AH_FindBestHook()
+        if h and h.part then
+            for _,p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
+            local hp=h.part.Position
+            root.CFrame=CFrame.new(hp+Vector3.new(0,2,0),hp)
+            workspace.CurrentCamera.CFrame=CFrame.new(workspace.CurrentCamera.CFrame.Position,hp)
+            AH_SpamSpace(1.5)
+            task.delay(0.3,function() if LocalPlayer.Character then for _,p in ipairs(LocalPlayer.Character:GetDescendants()) do if p:IsA("BasePart") and p.Name~="HumanoidRootPart" then p.CanCollide=true end end end end)
+            AHState.phase=3; AHState.startTime=tick()
+        else AHState.phase=0; AHState.target=nil end; return
+    end
+    if AHState.phase==1 then if tick()-AHState.startTime>1.5 then AHState.phase=2 end; return end
+    if tick()-LastAutoHookTime<0.5 then return end
+    local cd2,closest2=math.huge,nil
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LocalPlayer and IsSurvivor(p) and p.Character then
+            local tr=p.Character:FindFirstChild("HumanoidRootPart"); local th=p.Character:FindFirstChildOfClass("Humanoid")
+            if tr and th and IsDowned(th) then
+                local d=(tr.Position-root.Position).Magnitude; if d<cd2 then cd2=d; closest2={player=p,root=tr} end
+            end
+        end
+    end
+    if closest2 then
+        for _,p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end
+        local tp=closest2.root.Position
+        root.CFrame=CFrame.new(tp+Vector3.new(0,3,0),tp+Vector3.new(0,-5,0))
+        workspace.CurrentCamera.CFrame=CFrame.new(workspace.CurrentCamera.CFrame.Position,tp)
+        AH_SpamSpace(1.5)
+        AHState.phase=1; AHState.target=closest2.player; AHState.startTime=tick()
+        task.delay(0.5,function() if LocalPlayer.Character then for _,p in ipairs(LocalPlayer.Character:GetDescendants()) do if p:IsA("BasePart") and p.Name~="HumanoidRootPart" then p.CanCollide=true end end end end)
+    end
+end
+
+-- Auto Save Team
+local SaveTeam_OrigPos  = nil
+local SaveTeam_Busy     = false
+local SaveTeam_LastTime = 0
+local function IsNearHook(char, radius)
+    radius = radius or 18
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return false end
+    for _, h in ipairs(Cache.Hooks) do
+        if h.part and (h.part.Position - root.Position).Magnitude <= radius then
+            return true
+        end
+    end
+    return false
+end
+local function AutoSaveTeam()
+    if not Config.AUTO_SaveTeam then return end
+    if SaveTeam_Busy then return end
+    if tick() - SaveTeam_LastTime < 1 then return end
+    if GetRole() ~= "Survivor" then return end
+    local myRoot = GetCharacterRoot()
+    if not myRoot then return end
+    local targetPlayer = nil
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p == LocalPlayer then continue end
+        if not IsSurvivor(p) then continue end
+        local char = p.Character
+        local hum  = char and char:FindFirstChildOfClass("Humanoid")
+        if not char or not hum then continue end
+        local hp  = hum.Health
+        local max = hum.MaxHealth
+        if max <= 0 then continue end
+        local pct = hp / max
+        if pct <= 0.60 and IsNearHook(char) then
+            targetPlayer = p
+            break
+        end
+    end
+    if not targetPlayer or not targetPlayer.Character then return end
+    local tRoot = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not tRoot then return end
+    SaveTeam_Busy = true
+    SaveTeam_LastTime = tick()
+    SaveTeam_OrigPos = myRoot.CFrame
+    task.spawn(function()
+        task.wait(Config.SAVE_TimeToTeam)
+        local myR = GetCharacterRoot()
+        if myR and Config.AUTO_SaveTeam then
+            local offset = tRoot.CFrame.RightVector * 2 + Vector3.new(0, 2, 0)
+            SafeTP(myR, CFrame.new(tRoot.Position + offset))
+        end
+        task.wait(Config.SAVE_TimeReturn)
+        local myR2 = GetCharacterRoot()
+        if myR2 and SaveTeam_OrigPos and Config.AUTO_SaveTeam then
+            SafeTP(myR2, SaveTeam_OrigPos)
+        end
+        SaveTeam_Busy = false
+        SaveTeam_OrigPos = nil
+    end)
+end
+
+-- Behind Killer
+local function BehindKiller()
+    if not Config.BEHIND_Killer then return end
+    local myRoot = GetCharacterRoot()
+    if not myRoot then return end
+    local killerRoot = nil
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and IsKiller(p) and p.Character then
+            local kr = p.Character:FindFirstChild("HumanoidRootPart")
+            if kr then killerRoot = kr; break end
+        end
+    end
+    if not killerRoot then return end
+    local behindPos = killerRoot.CFrame:PointToWorldSpace(Vector3.new(0, 0, Config.BEHIND_Offset))
+    behindPos = Vector3.new(behindPos.X, killerRoot.Position.Y + 0.1, behindPos.Z)
+    for _, p in ipairs(LocalPlayer.Character:GetDescendants()) do
+        if p:IsA("BasePart") then p.CanCollide = false end
+    end
+    myRoot.CFrame = CFrame.new(behindPos)
+    task.delay(0.1, function()
+        if LocalPlayer.Character then
+            for _, p in ipairs(LocalPlayer.Character:GetDescendants()) do
+                if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+                    p.CanCollide = true
+                end
+            end
+        end
+    end)
+end
+
+-- Anti Fail
+local AntiFail_Done = false
+local function SetAntiFail(enabled)
+    if not enabled then AntiFail_Done = false; return end
+    if AntiFail_Done then return end
+    pcall(function()
+        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        if not remotes then return end
+        local generator = remotes:FindFirstChild("Generator")
+        if not generator then return end
+        local skillCheckEvent = generator:FindFirstChild("SkillCheckEvent")
+        if not skillCheckEvent then return end
+        skillCheckEvent:Destroy()
+        AntiFail_Done = true
+        generator.ChildAdded:Connect(function(child)
+            if child.Name == "SkillCheckEvent" and Config.AUTO_AntiFail then
+                task.wait()
+                pcall(function() child:Destroy() end)
+            end
+        end)
+    end)
+end
+
+-- ══════════════════════════════════════════
+--   MAIN LOOP
+-- ══════════════════════════════════════════
+local function MainLoop()
+    if State.Unloaded then return end
+    local cam=workspace.CurrentCamera; if not cam then return end
+    local screenSize=cam.ViewportSize
+    local screenCenter=Vector2.new(screenSize.X/2, screenSize.Y/2)
+    local now=tick()
+
+    if now-State.LastCacheUpdate>=Tuning.CacheRefreshRate then
+        State.LastCacheUpdate=now; ScanMap()
+    end
+    if now-State.LastVisCheck>=Tuning.ESP_VisCheckRate then
+        State.LastVisCheck=now; UpdateVisibility()
+    end
+
+    ESP.step(cam, screenSize, screenCenter)
+    UpdateObjectESP(cam)
+    UpdateCrosshair()
+    updateParryCircle()
+    UpdateKillerStudsHUD()
+    UpdateSkillBillboards()
+
+    if FOVCircle then FOVCircle.Visible=false end
+end
+
+-- ══════════════════════════════════════════
+--   AUTO LOOP
+-- ══════════════════════════════════════════
+local function AutoLoop()
+    while not State.Unloaded do
+        AutoAttack()
+        if Config.AUTO_Parry then
+            scanKillersForParry()
+        end
+        TeleportAway()
+        DoubleTap()
+        AutoHook()
+        AutoSaveTeam()
+        BehindKiller()
+        UpdateSpeed()
+        UpdateNoclip()
+        UpdateFog()
+        UpdateCameraFOV()
+        UpdateShiftLock()
+        BeatGameSurvivor()
+        BeatGameKiller()
+        task.wait(0.1)
+    end
+end
+
+-- ══════════════════════════════════════════
+--   UNLOAD
+-- ══════════════════════════════════════════
+Unload = function()
+    State.Unloaded=true
+    Config.SPEED_Enabled=false; Config.NOCLIP_Enabled=false
+    Config.BEAT_Survivor=false; Config.BEAT_Killer=false
+    Config.KILLER_DoubleTap=false; Config.KILLER_AutoHook=false
+    Config.SURV_ESP_Skill=false; Config.KILL_ESP_Skill=false
+    State.KillerTarget=nil; AHState.phase=0; AHState.target=nil
+    if ParryCircle then ParryCircle:Destroy() end
+    if SkillHeartbeat then SkillHeartbeat:Disconnect() end
+    ParryActive = false
+    StopPredictiveParry()
+    for char, conn in pairs(HookedKillers) do
+        pcall(function() conn:Disconnect() end)
+    end
+    HookedKillers = {}
+    if SpeedConn then SpeedConn:Disconnect(); SpeedConn = nil end
+    ClearAllSkillBillboards()
+    pcall(function() local hum=LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid"); if hum then hum.WalkSpeed=State.OriginalSpeed end end)
+    pcall(function() local hum=LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid"); if hum and OriginalJumpPower then hum.JumpPower=OriginalJumpPower end end)
+    pcall(function()
+        local cam=workspace.CurrentCamera
+        if cam then
+            if OrigCamFOV then cam.FieldOfView=OrigCamFOV end
+            cam.CameraType=Enum.CameraType.Custom
+        end
+    end)
+    Config.BEHIND_Killer=false
+    Config.GOD_Enabled=false; SetGodMode(false)
+    Config.CAM_UnlimitedZoom=false; SetUnlimitedZoom(false)
+    Config.AUTO_AntiFail=false; AntiFail_Done=false
+    if Config.ANTI_Lag then SetAntiLag(false) end
+    if Config.FULL_Bright then SetFullBright(false) end
+    if Config.PRIVACY_Enabled then RestoreSurvivors() end
+    if PrivacyLoopConn then PrivacyLoopConn:Disconnect(); PrivacyLoopConn = nil end
+    CrosshairDot.Visible=false; CrosshairOutline.Visible=false
+    HideKillerStudsHUD()
+    if InfJumpConn then InfJumpConn:Disconnect() end
+    if Config.NO_Fog then RestoreFog() end
+    if FOVCircle then pcall(function() FOVCircle:Remove() end) end
+    if VeilInputConn then pcall(function() VeilInputConn:Disconnect() end); VeilInputConn=nil end
+    if AutoFireConn  then pcall(function() AutoFireConn:Disconnect()  end); AutoFireConn=nil  end
+    for _,conn in pairs(Connections) do if conn then pcall(function() conn:Disconnect() end) end end
+    for _,esp in pairs(ESP.cache) do ESP.destroy(esp) end; ESP.cache={}
+    Chams.ClearAll()
+end
+
+-- ══════════════════════════════════════════
+--   INPUT HANDLER
+-- ══════════════════════════════════════════
+local function HandleInput(input, gameProcessed)
+    if State.Unloaded then return end
+    if input.UserInputType==Enum.UserInputType.Keyboard then
+        if input.KeyCode==Config.KEY_Panic then Unload(); return end
+        if not gameProcessed then
+            if input.KeyCode==Config.KEY_TP_Gen  then TeleportToGenerator(); return end
+            if input.KeyCode==Config.KEY_TP_Gate then TeleportToGate(); return end
+            if input.KeyCode==Config.KEY_TP_Hook then TeleportToHook(); return end
+            if input.KeyCode==Config.KEY_Speed   then Config.SPEED_Enabled=not Config.SPEED_Enabled; return end
+            if input.KeyCode==Config.KEY_Noclip  then Config.NOCLIP_Enabled=not Config.NOCLIP_Enabled; return end
+        end
+    end
+end
+
+-- ══════════════════════════════════════════
+--   BUILD UI
+-- ══════════════════════════════════════════
+Window:Category("Main")
+
+local EspPage = Window:Page({Name="ESP", Icon="113138166091521"})
+
+local SecEspGeneral = EspPage:Section({Name="General", Side=1, EnableToggle = true})
+SecEspGeneral:Toggle({Name="Enable ESP",   Flag="ESP_Enabled", Default=true, Callback=function(v) Config.ESP_Enabled=v end})
+SecEspGeneral:Slider({Name="Max Distance", Flag="ESP_MaxDist", Min=100,Max=2000,Default=500,Suffix="m",Callback=function(v) Config.ESP_MaxDist=v end})
+
+local SecKillerESP = EspPage:Section({Name="Killer ESP", Side=2, EnableToggle = true})
+local KillerMainTgl = SecKillerESP:Toggle({
+    Name="Enable Killer ESP", Flag="ESP_Killer", Default=true,
+    Callback=function(v) Config.ESP_Killer=v end
+})
+KillerMainTgl:SubColorpicker({
+    Flag="ESP_KillerBoxColor", Default=Colors.Killer,
+    Callback=function(v) Colors.Killer=v; Colors.KillerVis=v end
+})
+SecKillerESP:Toggle({Name="ESP Line",     Flag="KILL_ESP_Line",     Default=true, Callback=function(v) Config.KILL_ESP_Line=v end})
+SecKillerESP:Toggle({Name="ESP Box",      Flag="KILL_ESP_Box",      Default=true,  Callback=function(v) Config.KILL_ESP_Box=v end})
+SecKillerESP:Toggle({Name="ESP Name",     Flag="KILL_ESP_Name",     Default=false,  Callback=function(v) Config.KILL_ESP_Name=v end})
+SecKillerESP:Toggle({Name="ESP Role",     Flag="KILL_ESP_Role",     Default=true,  Callback=function(v) Config.KILL_ESP_Role=v end})
+SecKillerESP:Toggle({Name="ESP Distance", Flag="KILL_ESP_Distance", Default=false,  Callback=function(v) Config.KILL_ESP_Distance=v end})
+SecKillerESP:Toggle({Name="ESP OffScreen",Flag="KILL_ESP_Offscreen",Default=true,  Callback=function(v) Config.KILL_ESP_Offscreen=v end})
+SecKillerESP:Toggle({
+    Name="ESP Skill (Icon + Nama)",
+    Flag="KILL_ESP_Skill",
+    Default=false,
+    Callback=function(v)
+        Config.KILL_ESP_Skill=v
+        if not v then ClearAllSkillBillboards() end
+    end
+})
+
+local SecSurvESP = EspPage:Section({Name="Survivor ESP", Side=1, EnableToggle = true})
+local SurvMainTgl = SecSurvESP:Toggle({
+    Name="Enable Survivor ESP", Flag="ESP_Survivor", Default=true,
+    Callback=function(v) Config.ESP_Survivor=v end
+})
+SurvMainTgl:SubColorpicker({
+    Flag="ESP_SurvBoxColor", Default=Color3.fromRGB(80,255,120),
+    Callback=function(v) Colors.Survivor=v; Colors.SurvivorVis=v end
+})
+SecSurvESP:Toggle({Name="ESP Line",     Flag="SURV_ESP_Line",     Default=false, Callback=function(v) Config.SURV_ESP_Line=v end})
+SecSurvESP:Toggle({Name="ESP Box",      Flag="SURV_ESP_Box",      Default=true,  Callback=function(v) Config.SURV_ESP_Box=v end})
+SecSurvESP:Toggle({Name="ESP Name",     Flag="SURV_ESP_Name",     Default=true,  Callback=function(v) Config.SURV_ESP_Name=v end})
+SecSurvESP:Toggle({Name="ESP Health",   Flag="SURV_ESP_Health",   Default=true,  Callback=function(v) Config.SURV_ESP_Health=v end})
+SecSurvESP:Toggle({Name="ESP Role",     Flag="SURV_ESP_Role",     Default=true,  Callback=function(v) Config.SURV_ESP_Role=v end})
+SecSurvESP:Toggle({Name="ESP Distance", Flag="SURV_ESP_Distance", Default=true,  Callback=function(v) Config.SURV_ESP_Distance=v end})
+SecSurvESP:Toggle({Name="ESP OffScreen",Flag="SURV_ESP_Offscreen",Default=true,  Callback=function(v) Config.SURV_ESP_Offscreen=v end})
+SecSurvESP:Toggle({
+    Name="ESP Skill (Icon + Nama)",
+    Flag="SURV_ESP_Skill",
+    Default=false,
+    Callback=function(v)
+        Config.SURV_ESP_Skill=v
+        if not v then ClearAllSkillBillboards() end
+    end
+})
+
+local SecObjESP = EspPage:Section({Name="Objects", Side=2, EnableToggle = true})
+local GenTgl = SecObjESP:Toggle({
+    Name="Generator", Flag="ESP_Generator", Default=true,
+    Callback=function(v) Config.ESP_Generator=v end
+})
+GenTgl:SubColorpicker({
+    Flag="ESP_GenColor", Default=Color3.fromRGB(230,230,235),
+    Callback=function(v) ChamsColors.Generator.fill=v end
+})
+local PalTgl = SecObjESP:Toggle({
+    Name="Pallet", Flag="ESP_Pallet", Default=true,
+    Callback=function(v) Config.ESP_Pallet=v end
+})
+PalTgl:SubColorpicker({
+    Flag="ESP_PalColor", Default=Color3.fromRGB(210,210,215),
+    Callback=function(v) ChamsColors.Pallet.fill=v end
+})
+local HookTgl = SecObjESP:Toggle({
+    Name="Hook", Flag="ESP_Hook", Default=true,
+    Callback=function(v) Config.ESP_Hook=v end
+})
+HookTgl:SubColorpicker({
+    Flag="ESP_HookColor", Default=Color3.fromRGB(255,50,50),
+    Callback=function(v) ChamsColors.Hook.fill=v end
+})
+local GateTgl = SecObjESP:Toggle({
+    Name="Gate", Flag="ESP_Gate", Default=true,
+    Callback=function(v) Config.ESP_Gate=v end
+})
+GateTgl:SubColorpicker({
+    Flag="ESP_GateColor", Default=Color3.fromRGB(255,255,255),
+    Callback=function(v) ChamsColors.Gate.fill=v end
+})
+SecObjESP:Button({
+    Name="Refresh Chams",
+    Callback=function()
+        for _, obj in ipairs(Cache.Generators) do if obj.model then Chams.Remove(obj.model) end end
+        for _, obj in ipairs(Cache.Gates) do if obj.model then Chams.Remove(obj.model) end end
+        for _, obj in ipairs(Cache.Hooks) do if obj.model then Chams.Remove(obj.model) end end
+        for _, obj in ipairs(Cache.Pallets) do if obj.model then Chams.Remove(obj.model) end end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character then Chams.Remove(p.Character) end
+        end
+        ScanMap()
+    end
+})
+
+local SecChamsPlayers = EspPage:Section({Name="Chams Players", Side=1, EnableToggle = true})
+local SurvChamsTgl = SecChamsPlayers:Toggle({
+    Name="Survivor", Flag="CHAMS_Survivor", Default=false,
+    Callback=function(v)
+        Config.CHAMS_Survivor = v
+        if not v then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and IsSurvivor(p) and p.Character then Chams.Remove(p.Character) end
+            end
+        end
+    end
+})
+SurvChamsTgl:SubColorpicker({
+    Flag="CHAMS_SurvColor", Default=Color3.fromRGB(40, 200, 80),
+    Callback=function(v)
+        Config.CHAMS_SurvivorColor.fill = v
+        Config.CHAMS_SurvivorColor.outline = Color3.fromRGB(0,0,0)
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and IsSurvivor(p) and p.Character then
+                if Chams.Has(p.Character) then Chams.SetColor(p.Character, Config.CHAMS_SurvivorColor) end
+            end
+        end
+    end
+})
+local KillChamsTgl = SecChamsPlayers:Toggle({
+    Name="Killer", Flag="CHAMS_Killer", Default=false,
+    Callback=function(v)
+        Config.CHAMS_Killer = v
+        if not v then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and IsKiller(p) and p.Character then Chams.Remove(p.Character) end
+            end
+        end
+    end
+})
+KillChamsTgl:SubColorpicker({
+    Flag="CHAMS_KillColor", Default=Color3.fromRGB(220, 50, 50),
+    Callback=function(v)
+        Config.CHAMS_KillerColor.fill = v
+        Config.CHAMS_KillerColor.outline = Color3.fromRGB(0,0,0)
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and IsKiller(p) and p.Character then
+                if Chams.Has(p.Character) then Chams.SetColor(p.Character, Config.CHAMS_KillerColor) end
+            end
+        end
+    end
+})
+SecChamsPlayers:Toggle({Name="Zombie", Flag="CHAMS_Zombie", Default=false, Callback=function(v) end})
+
+-- PAGE SURVIVOR
+local SurvPage = Window:Page({Name="Survivor", Icon="89523763656952"})
+
+local SecSurvMisc = SurvPage:Section({Name="Survival", Side=1, EnableToggle = true})
+SecSurvMisc:Toggle({Name="Auto Flee Killer",  Flag="AUTO_TeleAway",    Default=false, Callback=function(v) Config.AUTO_TeleAway=v end})
+SecSurvMisc:Slider({Name="Flee Distance",     Flag="AUTO_TeleAwayDist",Min=20,Max=80,Default=40,Suffix=" studs",Callback=function(v) Config.AUTO_TeleAwayDist=v end})
+SecSurvMisc:Button({Name="Instan Win",         Callback=function() Config.BEAT_Survivor=true end})
+
+local SecParry = SurvPage:Section({Name="Auto Parry", Side=2, EnableToggle = true})
+local ParryToggle = SecParry:Toggle({
+    Name="Auto Parry", Flag="AUTO_Parry", Default=false,
+    Callback=function(v)
+        Config.AUTO_Parry = v
+        if v then
+            LastParryTime = 0
+            scanKillersForParry()
+            if Config.PARRY_Predictive then StartPredictiveParry() end
+        else
+            StopPredictiveParry()
+        end
+    end
+})
+ParryToggle:SubColorpicker({
+    Flag="PARRY_RangeColor", Default=Color3.fromRGB(255,255,255),
+    Callback=function(v) Config.PARRY_RangeColor = v end
+})
+SecParry:Slider({Name="Parry Distance",        Flag="PARRY_Distance",         Min=5,Max=25,Default=15,Suffix=" studs",Callback=function(v) Config.PARRY_Distance=v end})
+SecParry:Slider({Name="Face Sensitivity",      Flag="PARRY_FaceSensitivity",  Min=-1,Max=1,Default=0.7,Suffix="",Callback=function(v) Config.PARRY_FaceSensitivity=v end})
+SecParry:Toggle({Name="Show Parry Range",      Flag="PARRY_ShowRange",        Default=false, Callback=function(v) Config.PARRY_ShowRange=v end})
+SecParry:Toggle({Name="Direct Call",           Flag="PARRY_DirectCall",       Default=true,  Callback=function(v) Config.PARRY_DirectCall=v end})
+SecParry:Toggle({Name="Early Trigger",         Flag="PARRY_EarlyTrigger",     Default=false, Callback=function(v) Config.PARRY_EarlyTrigger=v end})
+SecParry:Toggle({
+    Name="Predictive Parry", Flag="PARRY_Predictive", Default=false,
+    Callback=function(v)
+        Config.PARRY_Predictive=v
+        if v then StartPredictiveParry() else StopPredictiveParry() end
+    end
+})
+SecParry:Slider({Name="Predict Sensitivity",   Flag="PARRY_PredictThreshold", Min=3,Max=30,Default=12,Suffix=" sv/s",Callback=function(v) Config.PARRY_PredictThreshold=v end})
+
+
+local SecGenSurv = SurvPage:Section({Name="Generator", Side=1, EnableToggle = true})
+SecGenSurv:Toggle({
+    Name="Auto Skill Check", Flag="AUTO_SkillCheck", Default=false,
+    Callback=function(v)
+        Config.AUTO_SkillCheck=v
+        if v then SetupSkillCheck(); startSkillCheck()
+        else if SkillHeartbeat then SkillHeartbeat:Disconnect() end end
+    end
+})
+SecGenSurv:Toggle({Name="Anti Fail (Hapus SkillCheckEvent)", Flag="AUTO_AntiFail", Default=false, Callback=function(v)
+    Config.AUTO_AntiFail=v; AntiFail_Done=false; SetAntiFail(v)
+end})
+
+local SecTeam = SurvPage:Section({Name="Team", Side=2, EnableToggle = true})
+SecTeam:Toggle({
+    Name="Auto Save Team", Flag="AUTO_SaveTeam", Default=false,
+    Callback=function(v)
+        Config.AUTO_SaveTeam=v
+        if not v then SaveTeam_Busy=false; SaveTeam_OrigPos=nil end
+    end
+})
+SecTeam:Slider({Name="Start Delay",  Flag="SAVE_TimeToTeam", Min=0,Max=100,Default=0,  Suffix="x0.1s",Callback=function(v) Config.SAVE_TimeToTeam=v/10 end})
+SecTeam:Slider({Name="Return Delay", Flag="SAVE_TimeReturn",  Min=0,Max=100,Default=50, Suffix="x0.1s",Callback=function(v) Config.SAVE_TimeReturn=v/10 end})
+
+-- PAGE KILLER
+local KillPage = Window:Page({Name="Killer", Icon="116896243076483"})
+
+local SecKillCombat = KillPage:Section({Name="Combat", Side=1, EnableToggle = true})
+SecKillCombat:Toggle({Name="Auto Attack",        Flag="AUTO_Attack",       Default=false, Callback=function(v) Config.AUTO_Attack=v end})
+SecKillCombat:Slider({Name="Attack Range",       Flag="AUTO_AttackRange",  Min=5,Max=20,Default=12,Suffix=" studs",Callback=function(v) Config.AUTO_AttackRange=v end})
+SecKillCombat:Toggle({Name="Double Tap",         Flag="KILLER_DoubleTap",  Default=false, Callback=function(v) Config.KILLER_DoubleTap=v end})
+SecKillCombat:Toggle({Name="Auto Hook",          Flag="KILLER_AutoHook",   Default=false, Callback=function(v) Config.KILLER_AutoHook=v end})
+SecKillCombat:Toggle({Name="Beat Game (Killer)", Flag="BEAT_Killer",       Default=false, Callback=function(v) Config.BEAT_Killer=v end})
+
+local SecVeil = KillPage:Section({Name="Veil", Side=2, EnableToggle = true})
+SecVeil:Dropdown({
+    Name="Target Mode", Flag="VEIL_TargetMode", Default={"Survivor"}, Items={"Survivor","Killer"}, Multi=false,
+    Callback=function(v) VeilConfig.TargetMode=type(v)=="table" and v[1] or v end
+})
+SecVeil:Toggle({Name="Silent Aim — Spear",           Flag="VEIL_SpearEnabled", Default=false, Callback=function(v) VeilConfig.SpearEnabled=v; SetupVeilHooks() end})
+SecVeil:Toggle({Name="Silent Aim — Gun (Twist of Fate)", Flag="VEIL_GunEnabled", Default=false, Callback=function(v) VeilConfig.GunEnabled=v; SetupVeilHooks() end})
+SecVeil:Toggle({Name="Auto Fire",                    Flag="VEIL_AutoFire",     Default=false, Callback=function(v) VeilConfig.AutoFire=v; SetAutoFire(v) end})
+
+local SecBehindKiller = KillPage:Section({Name="Belakang Killer", Side=1, EnableToggle = true})
+SecBehindKiller:Toggle({Name="Auto Stay Belakang Killer", Flag="BEHIND_Killer", Default=false, Callback=function(v) Config.BEHIND_Killer=v end})
+SecBehindKiller:Slider({Name="Jarak Belakang", Flag="BEHIND_Offset", Min=1,Max=10,Default=3,Suffix=" studs",Callback=function(v) Config.BEHIND_Offset=v end})
+
+local SecKillProtect = KillPage:Section({Name="Protection", Side=1, EnableToggle = true})
+SecKillProtect:Toggle({Name="No Pallet Stun", Flag="KILLER_NoPalletStun", Default=false, Callback=function(v) Config.KILLER_NoPalletStun=v end})
+
+local MaskedPowerRemote   = nil
+local MaskedDeactivRemote = nil
+local function GetMaskedRemotes()
+    pcall(function()
+        local folder = game:GetService("ReplicatedStorage").Remotes.Killers.Masked
+        MaskedPowerRemote   = folder.Activatepower
+        MaskedDeactivRemote = folder.Deactivatepower
+    end)
+end
+GetMaskedRemotes()
+local SelectedMask = "Brandon"
+local SecMasked = KillPage:Section({Name="Killers Masked", Side=2, EnableToggle = true})
+SecMasked:Dropdown({
+    Name="Pilih Mask", Flag="MASKED_Selected", Default={"Brandon"},
+    Items={"Brandon","Cobra","Richard","Richter","Tony","Alex","Rabbit"}, Multi=false,
+    Callback=function(v) SelectedMask=type(v)=="table" and v[1] or v end
+})
+SecMasked:Button({Name="Activate Power",   Callback=function() if not MaskedPowerRemote then GetMaskedRemotes() end; if MaskedPowerRemote then pcall(function() MaskedPowerRemote:FireServer(SelectedMask) end) end end})
+SecMasked:Button({Name="Deactivate Power", Callback=function() if not MaskedDeactivRemote then GetMaskedRemotes() end; if MaskedDeactivRemote then pcall(function() MaskedDeactivRemote:FireServer(SelectedMask) end) end end})
+
+-- PAGE PLAYERS
+local PlayersPage = Window:Page({Name="Players", Icon="125032955589583"})
+local SecPlayerMod = PlayersPage:Section({Name="Player Mods", Side=1, EnableToggle = true})
+SecPlayerMod:Toggle({Name="Speed Hack [C]", Flag="SPEED_Enabled",  Default=false, Callback=function(v) Config.SPEED_Enabled=v end})
+SecPlayerMod:Slider({Name="Speed Value",    Flag="SPEED_Value",    Min=20,Max=160,Default=25,Suffix=" ws",Callback=function(v) Config.SPEED_Value=v end})
+SecPlayerMod:Toggle({Name="Speed Safe",     Flag="SPEED_Safe",     Default=false, Callback=function(v) Config.SPEED_Safe=v end})
+SecPlayerMod:Toggle({Name="Noclip [V]",     Flag="NOCLIP_Enabled", Default=false, Callback=function(v) Config.NOCLIP_Enabled=v end})
+SecPlayerMod:Toggle({Name="God Mode",       Flag="GOD_Enabled",    Default=false, Callback=function(v) Config.GOD_Enabled=v; SetGodMode(v) end})
+SecPlayerMod:Toggle({Name="Anti AFK",       Flag="ANTI_AFK",       Default=true,  Callback=function(v) Config.ANTI_AFK=v; if v then StartAntiAFK() end end})
+
+local SecTPPlayer = PlayersPage:Section({Name="Teleport Player", Side=2, EnableToggle = true})
+local function getCurrentPlayerItems()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(list, p.Name) end
+    end
+    if #list == 0 then table.insert(list, "(No Players)") end
+    return list
+end
+local PlayerDropdown = SecTPPlayer:Dropdown({
+    Name="Pilih Player", Flag="TP_PlayerName",
+    Default=getCurrentPlayerItems(), Items=getCurrentPlayerItems(), Multi=false,
+    Callback=function(v)
+        local name=type(v)=="table" and v[1] or v
+        if name ~= "(No Players)" then Config.TP_TargetPlayer=name else Config.TP_TargetPlayer=nil end
+    end
+})
+local function RefreshPlayerDropdown()
+    local list=getCurrentPlayerItems()
+    pcall(function()
+        if PlayerDropdown and PlayerDropdown.SetItems then PlayerDropdown:SetItems(list)
+        elseif PlayerDropdown and PlayerDropdown.Set then PlayerDropdown:Set(list) end
+    end)
+    if Config.TP_TargetPlayer then
+        if not Players:FindFirstChild(Config.TP_TargetPlayer) then Config.TP_TargetPlayer=nil end
+    end
+end
+Players.PlayerAdded:Connect(function(p) task.wait(1); RefreshPlayerDropdown() end)
+Players.PlayerRemoving:Connect(function(p)
+    task.wait(0.3)
+    if Config.TP_TargetPlayer==p.Name then Config.TP_TargetPlayer=nil end
+    RefreshPlayerDropdown()
+end)
+SecTPPlayer:Button({Name="🔄 Refresh List",    Callback=function() RefreshPlayerDropdown() end})
+SecTPPlayer:Button({Name="Teleport to Player", Callback=function()
+    if not Config.TP_TargetPlayer then return end
+    local ok=TeleportToPlayer()
+    if not ok then RefreshPlayerDropdown() end
+end})
+
+-- PAGE MISC
+local MiscPage = Window:Page({Name="Misc", Icon="76054698945416"})
+local SecWorld = MiscPage:Section({Name="World", Side=1, EnableToggle = true})
+SecWorld:Toggle({Name="Anti Lag",    Flag="ANTI_Lag",    Default=false, Callback=function(v) Config.ANTI_Lag=v; SetAntiLag(v) end})
+SecWorld:Toggle({Name="No Fog",      Flag="NO_Fog",      Default=false, Callback=function(v) Config.NO_Fog=v end})
+SecWorld:Toggle({Name="Full Bright", Flag="FULL_Bright", Default=false, Callback=function(v) Config.FULL_Bright=v; SetFullBright(v) end})
+
+local SecCamera = MiscPage:Section({Name="Camera", Side=2, EnableToggle = true})
+SecCamera:Toggle({Name="Custom FOV",     Flag="CAM_FOVEnabled",    Default=false, Callback=function(v) Config.CAM_FOVEnabled=v end})
+SecCamera:Slider({Name="FOV Value",      Flag="CAM_FOV",           Min=30,Max=120,Default=90,Suffix="°",Callback=function(v) Config.CAM_FOV=v end})
+SecCamera:Toggle({Name="Shift Lock",     Flag="CAM_ShiftLock",     Default=false, Callback=function(v) Config.CAM_ShiftLock=v end})
+SecCamera:Toggle({Name="Unlimited Zoom", Flag="CAM_UnlimitedZoom", Default=false, Callback=function(v) Config.CAM_UnlimitedZoom=v; SetUnlimitedZoom(v) end})
+
+local SecCross = MiscPage:Section({Name="Crosshair", Side=1, EnableToggle = true})
+local CrossTgl = SecCross:Toggle({Name="Enable Crosshair", Flag="CROSS_Enabled", Default=false, Callback=function(v) Config.CROSS_Enabled=v end})
+CrossTgl:SubColorpicker({Flag="CROSS_Color", Default=Color3.fromRGB(255,255,255), Callback=function(v) Config.CROSS_Color=v end})
+SecCross:Slider({Name="Size",     Flag="CROSS_Size", Min=2,Max=20,Default=6,Suffix=" px",Callback=function(v) Config.CROSS_Size=v end})
+SecCross:Slider({Name="Offset X", Flag="CROSS_OffX", Min=-200,Max=200,Default=0,Suffix=" px",Callback=function(v) Config.CROSS_OffX=v end})
+SecCross:Slider({Name="Offset Y", Flag="CROSS_OffY", Min=-200,Max=200,Default=0,Suffix=" px",Callback=function(v) Config.CROSS_OffY=v end})
+
+local SecPrivacy = MiscPage:Section({Name="Privacy", Side=2, EnableToggle=true})
+SecPrivacy:Toggle({
+    Name="Hide Name + Icon", Flag="PRIVACY_Enabled", Default=false,
+    Callback=function(v) Config.PRIVACY_Enabled=v; SetPrivacy(v) end
+})
+
+Window:Category("Settings")
+local SettingsPage = Library:CreateSettingsPage(Window, KeybindList)
+
+-- ══════════════════════════════════════════
+--   INIT
+-- ══════════════════════════════════════════
+local SilentLoadEnabled=false
+pcall(function()
+    local path=Library.Folders.Configs.."/silentload.txt"
+    if isfile and isfile(path) and readfile then
+        local ok,content=pcall(readfile,path)
+        if ok and content=="true" then SilentLoadEnabled=true end
+    end
+end)
+
+Window:Init()
+if SilentLoadEnabled and type(Window.SetOpen)=="function" then Window:SetOpen(false) end
+
+ScanMap()
+SetupInfiniteJump()
+SetupSkillCheck()
+updateParryCircle()
+
+Connections.Input     = UserInputService.InputBegan:Connect(HandleInput)
+Connections.InputEnd  = UserInputService.InputEnded:Connect(function(input) end)
+Connections.Render    = RunService.RenderStepped:Connect(MainLoop)
+Connections.PlayerLeft = Players.PlayerRemoving:Connect(function(player)
+    if ESP.cache[player] then ESP.hide(ESP.cache[player]); ESP.destroy(ESP.cache[player]); ESP.cache[player]=nil end
+    if player.Character then Chams.Remove(player.Character) end
+    if SkillBillboards[player] then pcall(function() SkillBillboards[player]:Destroy() end); SkillBillboards[player]=nil end
+    Cache.Visibility[player]=nil
+end)
+Connections.PlayerAdded = Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function() task.wait(1); ScanMap() end)
+end)
+
+task.spawn(AutoLoop)
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+    if SpeedConn then SpeedConn:Disconnect(); SpeedConn=nil end
+    task.wait(0.5)
+    local hum=char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        local ws=hum.WalkSpeed
+        if ws>0 and ws<=30 then State.OriginalSpeed=ws end
+    end
+    if Config.SPEED_Enabled then UpdateSpeed() end
+    if Config.CAM_UnlimitedZoom then
+        task.wait(0.3)
+        OrigZoomMin=nil; OrigZoomMax=nil
+        SetUnlimitedZoom(true)
+    end
+end)
+
+Library:Notification({
+    Title="XraxorHub OP",
+    Description="Loaded! ESP Skill muncul hanya dalam 30 studs ✅",
+    Duration=5,
+    Icon="104472438585347"
+})
